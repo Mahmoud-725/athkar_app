@@ -1,0 +1,89 @@
+@Tags(<String>['golden'])
+library;
+
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:athkar_app/core/theme/app_theme.dart';
+import 'package:athkar_app/core/widgets/app_nav_bar.dart';
+import 'package:athkar_app/features/home/home_page.dart';
+import 'package:athkar_app/features/home/providers/home_providers.dart';
+import 'package:athkar_app/features/prayer/providers/prayer_providers.dart';
+import 'test_fonts.dart';
+
+Future<void> _loadFonts() => loadTestFonts();
+
+/// وقت ثابت للاختبار: الخميس 17 ديسمبر 2026، 3:30 العصر بتوقيت القاهرة.
+final DateTime _fixedNow = DateTime(2026, 12, 17, 15, 30);
+
+class _FixedDhikr extends DhikrProgressNotifier {
+  _FixedDhikr({required this.done, required super.total});
+
+  final int done;
+
+  @override
+  DhikrProgress build() => DhikrProgress(done: done, total: total);
+}
+
+final _overrides = [
+  clockProvider.overrideWith((ref) => Stream<DateTime>.value(_fixedNow)),
+  appLocationProvider.overrideWith(
+    (ref) async => const AppLocation(
+      latitude: 30.0444,
+      longitude: 31.2357,
+      isFallback: false,
+    ),
+  ),
+  lastReadProvider.overrideWith(
+    (ref) => const LastRead(surahName: 'البقرة', page: 25),
+  ),
+  morningAdhkarProgressProvider.overrideWith(
+    () => _FixedDhikr(done: 3, total: 12),
+  ),
+  eveningAdhkarProgressProvider.overrideWith(
+    () => _FixedDhikr(done: 7, total: 12),
+  ),
+];
+
+Widget _homeHarness(ThemeData theme) {
+  return ProviderScope(
+    overrides: _overrides,
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: theme,
+      locale: const Locale('ar'),
+      supportedLocales: const <Locale>[Locale('ar')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: Scaffold(
+        body: const HomePage(),
+        bottomNavigationBar: AppNavBar(currentIndex: 0, onTap: (_) {}),
+      ),
+    ),
+  );
+}
+
+void main() {
+  setUpAll(_loadFonts);
+
+  for (final mode in <String>['light', 'dark']) {
+    testWidgets('home $mode', (tester) async {
+      tester.view.physicalSize = const Size(1179, 2556);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        _homeHarness(mode == 'light' ? AppTheme.light : AppTheme.dark),
+      );
+      await tester.pumpAndSettle();
+
+      await expectLater(
+        find.byType(MaterialApp),
+        matchesGoldenFile('goldens/home_$mode.png'),
+      );
+    });
+  }
+
+}

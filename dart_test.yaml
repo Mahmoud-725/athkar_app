@@ -1,0 +1,5 @@
+# اختبارات golden بتتقارن بالصور، والرسم بيختلف بين الأجهزة (خطوط، anti-aliasing)
+# فبتتشغل محليًا بس: flutter test --tags golden --run-skipped
+tags:
+  golden:
+    skip: "golden images are verified locally, not on CI"

@@ -1,0 +1,137 @@
+import 'package:adhan/adhan.dart';
+
+/// الصلوات اللي بتتعرض في التطبيق بالترتيب.
+enum PrayerSlot { fajr, sunrise, dhuhr, asr, maghrib, isha }
+
+extension PrayerSlotText on PrayerSlot {
+  String get arabicName {
+    switch (this) {
+      case PrayerSlot.fajr:
+        return 'الفجر';
+      case PrayerSlot.sunrise:
+        return 'الشروق';
+      case PrayerSlot.dhuhr:
+        return 'الظهر';
+      case PrayerSlot.asr:
+        return 'العصر';
+      case PrayerSlot.maghrib:
+        return 'المغرب';
+      case PrayerSlot.isha:
+        return 'العشاء';
+    }
+  }
+
+  /// الشروق مش صلاة، فمالوش أذان.
+  bool get isPrayer => this != PrayerSlot.sunrise;
+
+  Prayer toAdhan() {
+    switch (this) {
+      case PrayerSlot.fajr:
+        return Prayer.fajr;
+      case PrayerSlot.sunrise:
+        return Prayer.sunrise;
+      case PrayerSlot.dhuhr:
+        return Prayer.dhuhr;
+      case PrayerSlot.asr:
+        return Prayer.asr;
+      case PrayerSlot.maghrib:
+        return Prayer.maghrib;
+      case PrayerSlot.isha:
+        return Prayer.isha;
+    }
+  }
+
+  static PrayerSlot fromAdhan(Prayer prayer) {
+    switch (prayer) {
+      case Prayer.fajr:
+        return PrayerSlot.fajr;
+      case Prayer.sunrise:
+        return PrayerSlot.sunrise;
+      case Prayer.dhuhr:
+        return PrayerSlot.dhuhr;
+      case Prayer.asr:
+        return PrayerSlot.asr;
+      case Prayer.maghrib:
+        return PrayerSlot.maghrib;
+      case Prayer.isha:
+        return PrayerSlot.isha;
+      case Prayer.none:
+        return PrayerSlot.fajr;
+    }
+  }
+}
+
+/// مواقيت يوم واحد في التوقيت المحلي للجهاز.
+class PrayerDay {
+  const PrayerDay({required this.date, required this.times});
+
+  final DateTime date;
+  final Map<PrayerSlot, DateTime> times;
+
+  DateTime? timeOf(PrayerSlot slot) => times[slot];
+
+  /// الصلاة القادمة من لحظة [now]، ومعاها الصلاة الحالية إن وجدت.
+  NextPrayerInfo? nextFrom(DateTime now) {
+    final ordered = PrayerSlot.values
+        .map((slot) => MapEntry(slot, times[slot]))
+        .where((entry) => entry.value != null)
+        .map((entry) => MapEntry(entry.key, entry.value!))
+        .toList();
+
+    for (var i = 0; i < ordered.length; i++) {
+      if (ordered[i].value.isAfter(now)) {
+        final current = i == 0 ? null : ordered[i - 1].key;
+        return NextPrayerInfo(
+          slot: ordered[i].key,
+          at: ordered[i].value,
+          remaining: ordered[i].value.difference(now),
+          current: current,
+        );
+      }
+    }
+    return null;
+  }
+
+  /// الصلاة الحالية (اللي وقتها دخل ولسه اللي بعده ما جاش).
+  PrayerSlot? currentAt(DateTime now) {
+    PrayerSlot? current;
+    for (final slot in PrayerSlot.values) {
+      final time = times[slot];
+      if (time != null && !time.isAfter(now)) current = slot;
+    }
+    return current;
+  }
+}
+
+class NextPrayerInfo {
+  const NextPrayerInfo({
+    required this.slot,
+    required this.at,
+    required this.remaining,
+    this.current,
+  });
+
+  final PrayerSlot slot;
+  final DateTime at;
+  final Duration remaining;
+  final PrayerSlot? current;
+}
+
+/// إعدادات حساب المواقيت. الشاشة بتاعة التعديل بتيجي في خطوة الصلاة،
+/// والقيم دي هي الافتراضي المصري.
+class CalculationSettings {
+  const CalculationSettings({
+    this.method = CalculationMethod.egyptian,
+    this.madhab = Madhab.shafi,
+  });
+
+  final CalculationMethod method;
+  final Madhab madhab;
+
+  CalculationSettings copyWith({CalculationMethod? method, Madhab? madhab}) {
+    return CalculationSettings(
+      method: method ?? this.method,
+      madhab: madhab ?? this.madhab,
+    );
+  }
+}

@@ -1,6 +1,7 @@
-import 'dart:io';
+@Tags(<String>['golden'])
+library;
 
-import 'package:flutter/services.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,41 +9,10 @@ import 'package:athkar_app/core/theme/app_colors.dart';
 import 'package:athkar_app/core/theme/app_palette.dart';
 import 'package:athkar_app/core/theme/app_theme.dart';
 import 'package:athkar_app/core/theme/app_typography.dart';
+import 'test_fonts.dart';
 
 /// تحميل الخطوط من الملفات، لأن flutter_test مايحمّلش خطوط pubspec تلقائياً.
-Future<void> _loadFonts() async {
-  const families = <String, List<String>>{
-    'Cairo': <String>[
-      'assets/fonts/Cairo-Regular.ttf',
-      'assets/fonts/Cairo-Medium.ttf',
-      'assets/fonts/Cairo-SemiBold.ttf',
-      'assets/fonts/Cairo-Bold.ttf',
-    ],
-    'Amiri': <String>[
-      'assets/fonts/Amiri-Regular.ttf',
-      'assets/fonts/Amiri-Bold.ttf',
-    ],
-  };
-  // أيقونات Material: خط الـ SDK مش جزء من أصول المشروع، فلازم يتحمّل هنا.
-  final iconFont = File(
-    '/tmp/flutter/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
-  );
-  if (iconFont.existsSync()) {
-    final iconLoader = FontLoader('MaterialIcons');
-    final bytes = await iconFont.readAsBytes();
-    iconLoader.addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)));
-    await iconLoader.load();
-  }
-
-  for (final entry in families.entries) {
-    final loader = FontLoader(entry.key);
-    for (final path in entry.value) {
-      final bytes = await File(path).readAsBytes();
-      loader.addFont(Future<ByteData>.value(ByteData.view(bytes.buffer)));
-    }
-    await loader.load();
-  }
-}
+Future<void> _loadFonts() => loadTestFonts();
 
 Widget _preview(ThemeData theme) {
   return MaterialApp(
