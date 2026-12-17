@@ -6,6 +6,7 @@ import '../../features/adhkar/adhkar_page.dart';
 import '../../features/home/home_page.dart';
 import '../../features/memorization/memorization_page.dart';
 import '../../features/prayer/prayer_times_page.dart';
+import '../../features/qibla/qibla_page.dart';
 import '../../features/quran/quran_page.dart';
 import '../widgets/app_shell.dart';
 
@@ -29,6 +30,12 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/prayer',
                 builder: (context, state) => const PrayerTimesPage(),
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'qibla',
+                    builder: (context, state) => const QiblaPage(),
+                  ),
+                ],
               ),
             ],
           ),
