@@ -19,6 +19,14 @@ subprojects {
     project.evaluationDependsOn(":app")
 }
 
+// Android Lint بيكراش في lintVital على ملفات Kotlin جوه بعض البلجنز
+// (باج في Lint نفسه مش في كودنا)، فبنوقف مهام lintVital لكل الموديولات.
+subprojects {
+    tasks.matching { it.name.contains("lintVital") }.configureEach {
+        enabled = false
+    }
+}
+
 tasks.register<Delete>("clean") {
     delete(rootProject.layout.buildDirectory)
 }
