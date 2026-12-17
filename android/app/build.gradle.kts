@@ -31,6 +31,13 @@ android {
         versionName = flutter.versionName
     }
 
+    lint {
+        // lintVital على release بيكراش على ملفات Kotlin جوه بعض البلجنز
+        // (باج في Android Lint نفسه)، فبنوقفه لبناء الإصدار.
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
