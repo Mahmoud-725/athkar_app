@@ -1,0 +1,78 @@
+name: build-apk
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project sources (first run only)
+        run: |
+          if [ -f athkar_app-src.tar.gz ] && [ ! -d lib ]; then
+            tar xzf athkar_app-src.tar.gz --strip-components=1
+            echo "sources unpacked"
+          else
+            echo "sources already in the repo"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+
+      - name: Toolchain versions
+        run: |
+          flutter --version
+          java -version
+
+      - name: Gradle settings for CI
+        run: |
+          printf 'org.gradle.jvmargs=-Xmx4G -XX:MaxMetaspaceSize=1G\nandroid.useAndroidX=true\nandroid.newDsl=false\nandroid.builtInKotlin=false\n' > android/gradle.properties
+
+      - name: Pub get
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze
+
+      - name: Build debug APK
+        run: flutter build apk --debug
+
+      - name: APK size
+        run: ls -lh build/app/outputs/flutter-apk/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: athkar-debug-apk
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Commit unpacked sources back to the repo
+        run: |
+          if [ ! -d lib ]; then echo "nothing to commit"; exit 0; fi
+          if [ -n "$(git status --porcelain)" ]; then
+            git rm --cached -q athkar_app-src.tar.gz || true
+            rm -f athkar_app-src.tar.gz
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -A
+            git commit -m 'chore: unpack project sources into the repository'
+            git push
+          else
+            echo "working tree clean"
+          fi
