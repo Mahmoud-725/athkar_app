@@ -14,6 +14,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # مهم: لازم يفك الأرشيف بنفسه. قبل كده كان بيبني الشجرة زي ما هي،
+      # والأرشيف بيتفك في build-apk بس، فالـ release كان بيطلع بكود الخطوة اللي قبلها.
+      - name: Unpack project sources
+        run: |
+          src=$(ls -t athkar_app-src*.tar*.gz 2>/dev/null | head -1)
+          if [ -n "$src" ]; then
+            tar xzf "$src" --strip-components=1
+            echo "unpacked $src"
+          else
+            echo "no archive, building the tree as committed"
+          fi
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
