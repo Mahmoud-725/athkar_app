@@ -17,7 +17,7 @@ jobs:
       - name: Unpack project sources
         run: |
           # لو فيه أكتر من أرشيف، بناخد اللي اسمه فيه (n) لأنه الأحدث.
-          src=$(ls athkar_app-src.tar*.gz 2>/dev/null | grep -v '^athkar_app-src\.tar\.gz$' | head -1)
+          src=$(ls athkar_app-src.tar*.gz 2>/dev/null | grep -v '^athkar_app-src\.tar\.gz$' | sort -V | tail -1)
           if [ -z "$src" ]; then src=athkar_app-src.tar.gz; fi
           if [ -f "$src" ]; then
             tar xzf "$src" --strip-components=1
