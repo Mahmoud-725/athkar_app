@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:go_router/go_router.dart';
 
+import '../../core/providers/clock_providers.dart';
 import '../../core/theme/app_palette.dart';
 import 'domain/memorization_models.dart';
 import 'providers/memorization_providers.dart';
@@ -18,6 +19,8 @@ class MemorizationPage extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final state = ref.watch(memorizationProvider);
     final plan = state.plan;
+    // اليوم بيتتابع من todayProvider، فلما اليوم يتغير الشاشة بتتحدث لوحدها.
+    final today = ref.watch(todayProvider).value ?? DateTime.now();
     final notifier = ref.read(memorizationProvider.notifier);
 
     return Scaffold(
@@ -29,6 +32,7 @@ class MemorizationPage extends ConsumerWidget {
           const SizedBox(height: 12),
           _TodayCard(
             state: state,
+            today: today,
             palette: palette,
             onAdd: notifier.markPageToday,
             onUndo: notifier.undoToday,
@@ -50,7 +54,7 @@ class MemorizationPage extends ConsumerWidget {
           const SizedBox(height: 12),
           const _ReminderCard(),
           const SizedBox(height: 12),
-          _HistoryCard(state: state, palette: palette),
+          _HistoryCard(state: state, today: today, palette: palette),
           const SizedBox(height: 12),
           Text(
             'المراجعة والاختبار وإشعار الورد بييجوا بعد ما تتحدد طريقة تقسيم الخطة.',
@@ -165,12 +169,14 @@ class _Stat extends StatelessWidget {
 class _TodayCard extends StatelessWidget {
   const _TodayCard({
     required this.state,
+    required this.today,
     required this.palette,
     required this.onAdd,
     required this.onUndo,
   });
 
   final MemorizationState state;
+  final DateTime today;
   final AppPalette palette;
   final VoidCallback onAdd;
   final VoidCallback onUndo;
@@ -178,7 +184,7 @@ class _TodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final today = state.todayPages;
+    final today = state.todayPagesAt(this.today);
     final target = state.plan.dailyTarget;
     final done = today >= target;
 
@@ -270,16 +276,21 @@ class _DailyTargetCard extends StatelessWidget {
 }
 
 class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({required this.state, required this.palette});
+  const _HistoryCard({
+    required this.state,
+    required this.today,
+    required this.palette,
+  });
 
   final MemorizationState state;
+  final DateTime today;
   final AppPalette palette;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final days = <DateTime>[
-      for (var i = 0; i < 7; i++) DateTime.now().subtract(Duration(days: i)),
+      for (var i = 0; i < 7; i++) today.subtract(Duration(days: i)),
     ];
 
     return Container(
@@ -297,7 +308,7 @@ class _HistoryCard extends StatelessWidget {
               Text('آخر ٧ أيام', style: text.titleSmall),
               const Spacer(),
               Text(
-                '${state.streakDays} يوم متتابع',
+                '${state.streakDaysAt(today)} يوم متتابع',
                 style: text.labelSmall?.copyWith(color: palette.textMuted),
               ),
             ],

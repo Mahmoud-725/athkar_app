@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  صوت الأذان بيتشغل بالاسم من الكود (RawResourceAndroidNotificationSound)،
-  فمقلّم الموارد في بناء الـ release بيشيله لأنه مش شايفه مستخدم.
-  السطر ده بيمنع شيله.
+  أصوات الأذان بتتشغل بالاسم من الكود (RawResourceAndroidNotificationSound)،
+  فمقلّم الموارد في بناء الـ release بيشيلها لأنها مش ظاهرة له.
+  السطر ده بيمنع شيلها.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/adhan" />
+    tools:keep="@raw/adhan,@raw/adhan_beautiful,@raw/adhan_short" />

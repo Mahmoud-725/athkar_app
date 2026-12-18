@@ -3,6 +3,7 @@ library;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:athkar_app/core/theme/app_theme.dart';
@@ -54,6 +55,10 @@ Widget _harness(ThemeData theme) {
 
 void main() {
   setUpAll(loadTestFonts);
+
+  setUp(() {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+  });
 
   Future<void> shoot(WidgetTester tester, ThemeData theme, String name) async {
     setPhoneSurface(tester);

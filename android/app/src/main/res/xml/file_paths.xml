@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- بيسمح لإشعارات النظام (SystemUI) تقرا ملف الأذان اللي المستخدم
+     اختاره من مساحة التطبيق. -->
+<paths>
+    <files-path name="adhan" path="adhan/" />
+</paths>

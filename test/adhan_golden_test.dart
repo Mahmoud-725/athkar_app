@@ -18,16 +18,29 @@ final DateTime _fixedNow = DateTime(2026, 12, 17, 15, 30);
 
 class _FixedAdhanSettings extends AdhanSettingsNotifier {
   @override
-  AdhanSettings build() => AdhanSettings.defaults().withAlert(
+  AdhanSettings build() => AdhanSettings.defaults().withOverride(
     PrayerSlot.fajr,
     const PrayerAlert(mode: AdhanMode.silent, preMinutes: 10),
   );
 }
 
-Widget _harness(ThemeData theme) {
+/// نفس الإعدادات بس المفتاح العام شغّال، عشان نشوف كارت الافتراضي
+/// وكروت الصلوات.
+class _EnabledAdhanSettings extends AdhanSettingsNotifier {
+  @override
+  AdhanSettings build() => AdhanSettings.defaults()
+      .withMaster(true)
+      .withOverride(
+        PrayerSlot.fajr,
+        const PrayerAlert(mode: AdhanMode.silent, preMinutes: 10),
+      );
+}
+
+Widget _harness(ThemeData theme, {bool enabled = false}) {
   return ProviderScope(
     overrides: [
       clockProvider.overrideWith((ref) => Stream<DateTime>.value(_fixedNow)),
+      todayProvider.overrideWith((ref) => Stream<DateTime>.value(DateTime(_fixedNow.year, _fixedNow.month, _fixedNow.day))),
       appLocationProvider.overrideWith(
         (ref) async => const AppLocation(
           latitude: 30.0444,
@@ -35,7 +48,9 @@ Widget _harness(ThemeData theme) {
           isFallback: false,
         ),
       ),
-      adhanSettingsProvider.overrideWith(_FixedAdhanSettings.new),
+      adhanSettingsProvider.overrideWith(
+        enabled ? _EnabledAdhanSettings.new : _FixedAdhanSettings.new,
+      ),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -51,9 +66,14 @@ Widget _harness(ThemeData theme) {
 void main() {
   setUpAll(loadTestFonts);
 
-  Future<void> shoot(WidgetTester tester, ThemeData theme, String name) async {
+  Future<void> shoot(
+    WidgetTester tester,
+    ThemeData theme,
+    String name, {
+    bool enabled = false,
+  }) async {
     setPhoneSurface(tester);
-    await tester.pumpWidget(_harness(theme));
+    await tester.pumpWidget(_harness(theme, enabled: enabled));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -67,5 +87,9 @@ void main() {
 
   testWidgets('adhan settings dark', (tester) async {
     await shoot(tester, AppTheme.dark, 'adhan_dark');
+  });
+
+  testWidgets('adhan settings enabled light', (tester) async {
+    await shoot(tester, AppTheme.light, 'adhan_enabled_light', enabled: true);
   });
 }

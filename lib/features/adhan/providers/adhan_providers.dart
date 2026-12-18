@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../prayer/domain/prayer_models.dart';
 import '../../prayer/providers/prayer_providers.dart';
+import '../../../core/system/audio_channel.dart';
 import '../data/adhan_scheduler.dart';
 import '../domain/adhan_settings.dart';
 
@@ -16,28 +17,57 @@ final adhanSchedulerProvider = Provider<AdhanScheduler>(
 class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
   static const String _key = 'adhan.settings';
 
+  /// آخر بصمة اتجدولت على أساسها، عشان ما نعيدش الجدولة لو النتيجة نفسها.
+  String? _lastSignature;
+
+  /// بيمنع التحميل الأولي إنه يكتب فوق تعديل المستخدم لو حصل قبل ما يخلص.
+  bool _userTouched = false;
+
+  /// الحالة الحقيقية اتقريت من التخزين خلاص.
+  bool _loaded = false;
+
+  /// وعد التحميل الأولي. أي تعديل بيستناه الأول.
+  Future<void>? _loading;
+
+  bool get loaded => _loaded;
+
   @override
   AdhanSettings build() {
-    _restore();
-    // أي تغيير في المواقيت أو الإعدادات بيعيد الجدولة.
+    _loaded = false;
+    _userTouched = false;
+    _lastSignature = null;
+    _loading = _restore();
+    // إعادة الجدولة بتتحرك بس لما المواقيت أو الإعدادات تتغير فعلًا.
     ref.listen<PrayerDay?>(
       prayerDayProvider,
       (previous, next) {
-        if (next != null) _reschedule();
+        if (next == null) return;
+        if (next == previous) return;
+        _reschedule();
       },
     );
     return AdhanSettings.defaults();
   }
 
   Future<void> _restore() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw == null) return;
     try {
-      state = AdhanSettings.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (!_userTouched && raw != null) {
+        try {
+          state = AdhanSettings.fromJson(
+            jsonDecode(raw) as Map<String, dynamic>,
+          );
+        } catch (_) {
+          state = AdhanSettings.defaults();
+        }
+      }
     } catch (_) {
-      state = AdhanSettings.defaults();
+      // التخزين مش متاح: بنكمل بالافتراضي.
     }
+    _loaded = true;
+    ref.notifyListeners();
+    await _reschedule();
   }
 
   Future<void> _persist() async {
@@ -45,9 +75,12 @@ class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
     await prefs.setString(_key, jsonEncode(state.toJson()));
   }
 
-  Future<void> _reschedule() async {
+  Future<void> _reschedule({bool force = false}) async {
     final day = ref.read(prayerDayProvider);
     if (day == null) return;
+    final signature = _signatureOf(day, state);
+    if (!force && signature == _lastSignature) return;
+    _lastSignature = signature;
     if (!state.anyEnabled) {
       await ref.read(adhanSchedulerProvider).cancelAll();
       return;
@@ -58,21 +91,90 @@ class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
     );
   }
 
-  /// تغيير إعداد صلاة. بيرجع false لو الإذن مرفوض.
-  Future<bool> update(PrayerSlot slot, PrayerAlert alert) async {
-    if (alert.mode != AdhanMode.off) {
-      final scheduler = ref.read(adhanSchedulerProvider);
-      final notifications = await scheduler.requestNotificationPermission();
-      if (!notifications) return false;
-      if (alert.mode == AdhanMode.sound) {
-        // إذن المنبهات الدقيقة اختياري: لو مرفوض بنكمل بجدولة غير دقيقة.
-        await scheduler.requestExactAlarmPermission();
-      }
+  String _signatureOf(PrayerDay day, AdhanSettings settings) {
+    final times = PrayerSlot.values
+        .map((slot) => '${slot.name}@${day.timeOf(slot)?.millisecondsSinceEpoch}')
+        .join(',');
+    return '${day.date.toIso8601String()}|$times|${jsonEncode(settings.toJson())}';
+  }
+
+  /// تأكيد إذن الإشعارات (وإذن المنبهات الدقيقة لو فيه صوت).
+  /// بيرجع false لو إذن الإشعارات مرفوض.
+  Future<bool> _ensurePermissions(AdhanMode mode) async {
+    if (mode == AdhanMode.off) return true;
+    final scheduler = ref.read(adhanSchedulerProvider);
+    final notifications = await scheduler.requestNotificationPermission();
+    if (!notifications) return false;
+    if (mode == AdhanMode.sound) {
+      // إذن المنبهات الدقيقة اختياري: لو مرفوض بنكمل بجدولة غير دقيقة.
+      await scheduler.requestExactAlarmPermission();
     }
-    state = state.withAlert(slot, alert);
-    await _persist();
-    await _reschedule();
     return true;
+  }
+
+  /// المفتاح العام. بيقفل الجدولة كلها أو يرجعها.
+  Future<bool> setMaster(bool enabled) async {
+    await _loading;
+    if (enabled) {
+      final ok = await _ensurePermissions(state.defaults.mode);
+      if (!ok) return false;
+    }
+    _userTouched = true;
+    state = state.withMaster(enabled);
+    await _persist();
+    await _reschedule(force: true);
+    return true;
+  }
+
+  /// تغيير الإعداد الافتراضي العام.
+  Future<bool> setDefaults(PrayerAlert alert) async {
+    await _loading;
+    final ok = await _ensurePermissions(alert.mode);
+    if (!ok) return false;
+    _userTouched = true;
+    state = state.withDefaults(alert);
+    await _persist();
+    await _reschedule(force: true);
+    return true;
+  }
+
+  /// تغيير إعداد صلاة واحدة (override). بيرجع false لو الإذن مرفوض.
+  Future<bool> update(PrayerSlot slot, PrayerAlert alert) async {
+    await _loading;
+    final ok = await _ensurePermissions(alert.mode);
+    if (!ok) return false;
+    _userTouched = true;
+    state = state.withOverride(slot, alert);
+    await _persist();
+    await _reschedule(force: true);
+    return true;
+  }
+
+  /// اختيار تسجيل مدمج.
+  Future<void> setSound(String id) async {
+    await _loading;
+    _userTouched = true;
+    state = state.withBundledSound(id);
+    await _persist();
+    await _reschedule(force: true);
+  }
+
+  /// اختيار ملف صوت من جهاز المستخدم (النسخة محفوظة في مساحة التطبيق).
+  Future<void> setCustomSound(PickedAudio picked) async {
+    await _loading;
+    _userTouched = true;
+    state = state.withCustomSound(path: picked.path, name: picked.name);
+    await _persist();
+    await _reschedule(force: true);
+  }
+
+  /// رجوع الصلاة للافتراضي العام.
+  Future<void> resetSlot(PrayerSlot slot) async {
+    await _loading;
+    _userTouched = true;
+    state = state.withoutOverride(slot);
+    await _persist();
+    await _reschedule(force: true);
   }
 }
 

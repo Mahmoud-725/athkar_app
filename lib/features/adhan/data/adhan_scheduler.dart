@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/notifications/local_notifications.dart';
+import '../../../core/system/audio_channel.dart';
 import '../../prayer/domain/prayer_models.dart';
 import '../domain/adhan_settings.dart';
 
@@ -33,15 +34,11 @@ class AdhanScheduler {
     return granted ?? false;
   }
 
-  Future<bool> requestNotificationPermission() async {
-    final plugin = await _ensure();
-    final android = plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    final granted = await android?.requestNotificationsPermission();
-    return granted ?? false;
-  }
+  /// بيطلب إذن الإشعارات من خلال النسخة المشتركة.
+  Future<bool> requestNotificationPermission() => askNotificationsPermission();
+
+  /// هل الإشعارات مفتوحة من إعدادات النظام؟
+  Future<bool> notificationsEnabled() => notificationsAreEnabled();
 
   /// بيمسح كل إشعارات الأذان المجدولة.
   Future<void> cancelAll() async {
@@ -61,6 +58,9 @@ class AdhanScheduler {
     final plugin = await _ensure();
     await cancelAll();
 
+    final sound = await _notificationSound(settings);
+    final channelId = _channelIdFor(settings);
+
     for (final slot in AdhanSettings.prayers) {
       final alert = settings.alertFor(slot);
       if (alert.mode == AdhanMode.off) continue;
@@ -72,7 +72,7 @@ class AdhanScheduler {
         title: 'حان الآن وقت صلاة ${slot.arabicName}',
         body: 'الله أكبر',
         scheduledDate: _at(time),
-        notificationDetails: _detailsFor(alert),
+        notificationDetails: _detailsFor(alert, sound, channelId),
         androidScheduleMode: exact
             ? AndroidScheduleMode.exactAllowWhileIdle
             : AndroidScheduleMode.inexactAllowWhileIdle,
@@ -98,19 +98,52 @@ class AdhanScheduler {
     }
   }
 
-  NotificationDetails _detailsFor(PrayerAlert alert) {
+  /// قناة الإشعارات بتحمل الصوت المختار في معرّفها، لأن أندرويد 8+ مش
+  /// بيسمح بتغيير صوت قناة موجودة — قناة جديدة بتعمل صوت جديد.
+  String _channelIdFor(AdhanSettings settings) {
+    final sound = settings.sound;
+    if (sound.isCustom) {
+      final key = settings.customSoundPath?.hashCode.toRadixString(16) ?? 'none';
+      return 'adhan_sound_custom_$key';
+    }
+    return 'adhan_sound_${sound.id}';
+  }
+
+  /// صوت الإشعار: مورد مدمج، أو الملف اللي المستخدم اختاره، وإلا الأذان
+  /// الافتراضي لو الملف المخصص مش متاح.
+  Future<AndroidNotificationSound?> _notificationSound(
+    AdhanSettings settings,
+  ) async {
+    final sound = settings.sound;
+    if (!sound.isCustom) {
+      return RawResourceAndroidNotificationSound(sound.rawName ?? 'adhan');
+    }
+    final path = settings.customSoundPath;
+    if (path == null || path.isEmpty) {
+      return const RawResourceAndroidNotificationSound('adhan');
+    }
+    final uri = await soundContentUri(path);
+    if (uri == null) {
+      return const RawResourceAndroidNotificationSound('adhan');
+    }
+    return UriAndroidNotificationSound(uri);
+  }
+
+  NotificationDetails _detailsFor(
+    PrayerAlert alert,
+    AndroidNotificationSound? sound,
+    String channelId,
+  ) {
     final withSound = alert.mode == AdhanMode.sound;
     return NotificationDetails(
       android: AndroidNotificationDetails(
-        withSound ? 'adhan_sound' : 'adhan_silent',
+        withSound ? channelId : 'adhan_silent',
         withSound ? 'الأذان (بصوت)' : 'الأذان (صامت)',
         channelDescription: 'إشعار وقت كل صلاة',
         importance: Importance.max,
         priority: Priority.high,
         playSound: withSound,
-        sound: withSound
-            ? const RawResourceAndroidNotificationSound('adhan')
-            : null,
+        sound: withSound ? sound : null,
         enableVibration: alert.vibrate,
         category: AndroidNotificationCategory.alarm,
       ),

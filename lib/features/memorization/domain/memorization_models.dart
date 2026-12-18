@@ -135,11 +135,18 @@ class MemorizationState {
 
   int pagesOn(DateTime day) => log[_key(day)] ?? 0;
 
-  int get todayPages => pagesOn(DateTime.now());
+  int get todayPages => todayPagesAt(DateTime.now());
 
-  int get streakDays {
+  /// صفحات [day] نفسها. اللي بيعرض بيمرّر اليوم اللي بيتابعه من
+  /// `todayProvider` بدل ما يعتمد على الساعة وقت البناء.
+  int todayPagesAt(DateTime day) => pagesOn(day);
+
+  int get streakDays => streakDaysAt(DateTime.now());
+
+  /// عدد الأيام المتتابعة اللي فيها حفظ، محسوب من [today] ورايح لورا.
+  int streakDaysAt(DateTime today) {
     var streak = 0;
-    var day = DateTime.now();
+    var day = today;
     while (true) {
       if ((log[_key(day)] ?? 0) > 0) {
         streak++;
@@ -152,10 +159,12 @@ class MemorizationState {
   }
 
   /// الصفحات اللي اتحفظت في آخر [days] يوم (للمراجعة).
-  List<int> recentPages(int days) {
+  List<int> recentPages(int days) => recentPagesAt(days, DateTime.now());
+
+  List<int> recentPagesAt(int days, DateTime today) {
     final result = <int>[];
     for (var i = 0; i < days; i++) {
-      final day = DateTime.now().subtract(Duration(days: i));
+      final day = today.subtract(Duration(days: i));
       final count = log[_key(day)] ?? 0;
       for (var p = 0; p < count; p++) {
         final page = plan.currentPage - result.length - p;

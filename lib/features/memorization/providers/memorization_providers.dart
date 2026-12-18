@@ -14,9 +14,23 @@ final memorizationStoreProvider = Provider<MemorizationStore>(
 /// خطة الحفظ الحالية + السجل. بيتحمّل من التخزين مرة واحدة، وأي تعديل
 /// بيتكتب على طول.
 class MemorizationNotifier extends Notifier<MemorizationState> {
+  /// وعد التحميل الأولي. كل تعديل بيستناه الأول، فمستحيل نكتب فوق
+  /// تعديل المستخدم بحالة فاضية أو نضيّع السجل المحفوظ.
+  Future<void>? _loading;
+
+  /// تعديل المستخدم حصل قبل ما التحميل يخلص.
+  bool _userTouched = false;
+
+  bool _loaded = false;
+
+  /// الحالة الحقيقية (اللي على الجهاز) اتحملت خلاص.
+  bool get loaded => _loaded;
+
   @override
   MemorizationState build() {
-    _restore();
+    _loaded = false;
+    _userTouched = false;
+    _loading = _restore();
     return const MemorizationState(
       plan: MemorizationPlan(),
       log: <String, int>{},
@@ -24,14 +38,27 @@ class MemorizationNotifier extends Notifier<MemorizationState> {
   }
 
   Future<void> _restore() async {
-    final loaded = await ref.read(memorizationStoreProvider).load();
-    state = loaded;
+    try {
+      final stored = await ref.read(memorizationStoreProvider).load();
+      // لو المستخدم عدّل قبل ما نوصل هنا، تعديله هو اللي يكسب.
+      if (!_userTouched) state = stored;
+    } catch (_) {
+      // فشل قراءة التخزين مش سبب لوقوع التطبيق؛ بنكمل بالافتراضي.
+    }
+    _loaded = true;
+    ref.notifyListeners();
+  }
+
+  Future<void> _ensureLoaded() async {
+    await _loading;
   }
 
   Future<void> _persist() => ref.read(memorizationStoreProvider).save(state);
 
   /// تسجيل صفحة واحدة اتحفظت النهاردة.
   Future<void> markPageToday() async {
+    await _ensureLoaded();
+    _userTouched = true;
     final today = MemorizationState.keyFor(DateTime.now());
     final pages = (state.log[today] ?? 0) + 1;
     final nextCurrent = state.plan.currentPage < state.plan.startPage
@@ -46,6 +73,8 @@ class MemorizationNotifier extends Notifier<MemorizationState> {
 
   /// تراجع عن آخر صفحة اتسجلت النهاردة.
   Future<void> undoToday() async {
+    await _ensureLoaded();
+    _userTouched = true;
     final today = MemorizationState.keyFor(DateTime.now());
     final pages = state.log[today] ?? 0;
     if (pages == 0) return;
@@ -73,6 +102,8 @@ class MemorizationNotifier extends Notifier<MemorizationState> {
     int dailyTarget = 1,
     DateTime? targetDate,
   }) async {
+    await _ensureLoaded();
+    _userTouched = true;
     state = MemorizationState(
       plan: MemorizationPlan(
         mode: mode,
@@ -88,6 +119,8 @@ class MemorizationNotifier extends Notifier<MemorizationState> {
   }
 
   Future<void> setDailyTarget(int pages) async {
+    await _ensureLoaded();
+    _userTouched = true;
     if (pages < 1 || pages > 60) return;
     state = MemorizationState(
       plan: state.plan.copyWith(dailyTarget: pages),
@@ -97,6 +130,8 @@ class MemorizationNotifier extends Notifier<MemorizationState> {
   }
 
   Future<void> setStartPage(int page) async {
+    await _ensureLoaded();
+    _userTouched = true;
     if (page < 1 || page > kTotalMushafPages) return;
     state = MemorizationState(
       plan: state.plan.copyWith(startPage: page),
@@ -106,6 +141,8 @@ class MemorizationNotifier extends Notifier<MemorizationState> {
   }
 
   Future<void> resetPlan() async {
+    await _ensureLoaded();
+    _userTouched = true;
     state = const MemorizationState(
       plan: MemorizationPlan(),
       log: <String, int>{},
@@ -147,28 +184,43 @@ final reminderServiceProvider = Provider<ReminderService>(
 );
 
 class ReminderNotifier extends Notifier<ReminderSettings> {
+  Future<void>? _loading;
+  bool _userTouched = false;
+  bool _loaded = false;
+
+  bool get loaded => _loaded;
+
   @override
   ReminderSettings build() {
-    _restore();
+    _loaded = false;
+    _userTouched = false;
+    _loading = _restore();
     return const ReminderSettings();
   }
 
   static const String _key = 'memorization.reminder';
 
   Future<void> _restore() async {
-    final prefs = await SharedPreferences.getInstance();
-    final raw = prefs.getString(_key);
-    if (raw == null) return;
     try {
-      final map = jsonDecode(raw) as Map<String, dynamic>;
-      state = ReminderSettings(
-        enabled: (map['enabled'] as bool?) ?? false,
-        hour: (map['hour'] as int?) ?? 20,
-        minute: (map['minute'] as int?) ?? 0,
-      );
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (raw != null && !_userTouched) {
+        try {
+          final map = jsonDecode(raw) as Map<String, dynamic>;
+          state = ReminderSettings(
+            enabled: (map['enabled'] as bool?) ?? false,
+            hour: (map['hour'] as int?) ?? 20,
+            minute: (map['minute'] as int?) ?? 0,
+          );
+        } catch (_) {
+          // إعدادات تالفة: بنرجع للافتراضي.
+        }
+      }
     } catch (_) {
-      // إعدادات تالفة: بنرجع للافتراضي.
+      // التخزين مش متاح: بنكمل بالافتراضي.
     }
+    _loaded = true;
+    ref.notifyListeners();
   }
 
   Future<void> _persist() async {
@@ -185,6 +237,8 @@ class ReminderNotifier extends Notifier<ReminderSettings> {
 
   /// تفعيل/إيقاف التذكير. بيرجع false لو الإذن اترفض.
   Future<bool> setEnabled(bool enabled) async {
+    await _loading;
+    _userTouched = true;
     final service = ref.read(reminderServiceProvider);
     if (!enabled) {
       await service.cancel();
@@ -202,6 +256,8 @@ class ReminderNotifier extends Notifier<ReminderSettings> {
   }
 
   Future<void> setTime(int hour, int minute) async {
+    await _loading;
+    _userTouched = true;
     state = state.copyWith(hour: hour, minute: minute);
     await _persist();
     if (state.enabled) {

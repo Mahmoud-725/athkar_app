@@ -1,15 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/system/audio_channel.dart';
+import '../../core/system/system_settings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/utils/date_text.dart';
 import '../prayer/domain/prayer_models.dart';
 import '../prayer/providers/prayer_providers.dart';
 import 'domain/adhan_settings.dart';
+import 'domain/adhan_sound.dart';
 import 'providers/adhan_providers.dart';
+import 'providers/notification_permission_provider.dart';
 
-/// إعدادات الأذان: لكل صلاة وضع (أذان بصوت / صامت / مقفول)، اهتزاز،
-/// وتذكير قبل الأذان بدقايق.
+/// إعدادات الأذان: مفتاح عام، إعداد افتراضي بيتطبق على أي صلاة لسه على
+/// الافتراضي، و override لكل صلاة لوحدها.
 class AdhanSettingsPage extends ConsumerWidget {
   const AdhanSettingsPage({super.key});
 
@@ -19,41 +23,241 @@ class AdhanSettingsPage extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final settings = ref.watch(adhanSettingsProvider);
     final day = ref.watch(prayerDayProvider);
+    final notifier = ref.read(adhanSettingsProvider.notifier);
+
+    Future<void> apply(Future<bool> action) async {
+      final ok = await action;
+      if (!ok && context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('محتاج إذن الإشعارات عشان الأذان يشتغل.')),
+        );
+      }
+    }
 
     return Scaffold(
       appBar: AppBar(title: const Text('الأذان')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         children: <Widget>[
-          Text(
-            'إشعار لكل صلاة في وقتها. الصوت من تسجيل بترخيص CC0 (التفاصيل في "عن التطبيق").',
-            style: text.bodySmall,
+          _MasterCard(
+            enabled: settings.masterEnabled,
+            palette: palette,
+            onChanged: (value) => apply(notifier.setMaster(value)),
           ),
           const SizedBox(height: 12),
-          for (final slot in AdhanSettings.prayers) ...<Widget>[
-            _PrayerAlertCard(
-              slot: slot,
-              time: day?.timeOf(slot),
-              alert: settings.alertFor(slot),
+          const _PermissionBanner(),
+          if (settings.masterEnabled) ...<Widget>[
+            const SizedBox(height: 12),
+            _SoundCard(
+              settings: settings,
               palette: palette,
-              onChanged: (alert) async {
-                final ok = await ref
-                    .read(adhanSettingsProvider.notifier)
-                    .update(slot, alert);
-                if (!ok && context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('محتاج إذن الإشعارات عشان الأذان يشتغل.'),
-                    ),
-                  );
+              onSelectSound: notifier.setSound,
+              onPickFile: () async {
+                final picked = await pickAdhanAudio();
+                if (picked != null) {
+                  await notifier.setCustomSound(picked);
                 }
               },
             ),
             const SizedBox(height: 12),
-          ],
+            _DefaultsCard(
+              defaults: settings.defaults,
+              palette: palette,
+              onChanged: (alert) => apply(notifier.setDefaults(alert)),
+            ),
+            const SizedBox(height: 12),
+            Text('الصلوات', style: text.titleMedium),
+            const SizedBox(height: 8),
+            for (final slot in AdhanSettings.prayers) ...<Widget>[
+              _PrayerAlertCard(
+                slot: slot,
+                time: day?.timeOf(slot),
+                alert: settings.alertFor(slot),
+                customized: settings.isCustomized(slot),
+                palette: palette,
+                onChanged: (alert) => apply(notifier.update(slot, alert)),
+                onReset: () => notifier.resetSlot(slot),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Text(
+              'لو إذن المنبهات الدقيقة مرفوض، الإشعار ممكن يتأخر دقايق قليلة عن وقت الصلاة.',
+              style: text.bodySmall?.copyWith(color: palette.textMuted),
+            ),
+          ] else
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                'الأذان مقفول. لمّا تشغّله من المفتاح اللي فوق، تقدر تظبط إعداد '
+                'عام لكل الصلوات وتعدّل أي صلاة لوحدها.',
+                style: text.bodySmall?.copyWith(color: palette.textMuted),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MasterCard extends StatelessWidget {
+  const _MasterCard({
+    required this.enabled,
+    required this.palette,
+    required this.onChanged,
+  });
+
+  final bool enabled;
+  final AppPalette palette;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: enabled ? palette.gold : palette.outline),
+      ),
+      child: Row(
+        children: <Widget>[
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('الأذان', style: text.titleMedium),
+                const SizedBox(height: 2),
+                Text(
+                  enabled
+                      ? 'شغّال — كل الصلوات اللي مفعّلة بتتجدول.'
+                      : 'مقفول — مفيش أي إشعار أذان بيتجدول.',
+                  style: text.bodySmall?.copyWith(color: palette.textMuted),
+                ),
+              ],
+            ),
+          ),
+          Switch(value: enabled, onChanged: onChanged),
+        ],
+      ),
+    );
+  }
+}
+
+/// تنبيه دائم لو إشعارات التطبيق مقفولة من إعدادات النظام.
+class _PermissionBanner extends ConsumerStatefulWidget {
+  const _PermissionBanner();
+
+  @override
+  ConsumerState<_PermissionBanner> createState() => _PermissionBannerState();
+}
+
+class _PermissionBannerState extends ConsumerState<_PermissionBanner>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // رجع من إعدادات النظام: بنقرا الإذن من جديد.
+    if (state == AppLifecycleState.resumed) {
+      ref.invalidate(notificationsEnabledProvider);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final text = Theme.of(context).textTheme;
+    final enabled = ref.watch(notificationsEnabledProvider);
+    // مش بنعرض حاجة لحد ما نعرف الحالة فعلًا.
+    final blocked = enabled.maybeWhen(data: (value) => !value, orElse: () => false);
+    if (!blocked) return const SizedBox.shrink();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.cardHigh,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.gold),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.notifications_off_outlined, color: palette.gold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('إشعارات التطبيق مقفولة', style: text.titleSmall),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           Text(
-            'لو إذن المنبهات الدقيقة مرفوض، الإشعار ممكن يتأخر دقايق قليلة عن وقت الصلاة.',
+            'الإعدادات هنا متسجلة، بس مفيش أذان هيوصلك لحد ما تفتح إشعارات '
+            'التطبيق من إعدادات النظام.',
             style: text.bodySmall?.copyWith(color: palette.textMuted),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () async {
+              await openNotificationSettings();
+              ref.invalidate(notificationsEnabledProvider);
+            },
+            icon: const Icon(Icons.settings_outlined, size: 18),
+            label: const Text('افتح إعدادات النظام'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DefaultsCard extends StatelessWidget {
+  const _DefaultsCard({
+    required this.defaults,
+    required this.palette,
+    required this.onChanged,
+  });
+
+  final PrayerAlert defaults;
+  final AppPalette palette;
+  final ValueChanged<PrayerAlert> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('الإعداد الافتراضي', style: text.titleSmall),
+          const SizedBox(height: 2),
+          Text(
+            'بيتطبق على أي صلاة لسه على الافتراضي. اللي عدّلته بنفسك بيفضل زي ما هو.',
+            style: text.bodySmall?.copyWith(color: palette.textMuted),
+          ),
+          const SizedBox(height: 10),
+          _AlertEditor(
+            alert: defaults,
+            palette: palette,
+            onChanged: onChanged,
           ),
         ],
       ),
@@ -66,15 +270,19 @@ class _PrayerAlertCard extends StatelessWidget {
     required this.slot,
     required this.time,
     required this.alert,
+    required this.customized,
     required this.palette,
     required this.onChanged,
+    required this.onReset,
   });
 
   final PrayerSlot slot;
   final DateTime? time;
   final PrayerAlert alert;
+  final bool customized;
   final AppPalette palette;
   final ValueChanged<PrayerAlert> onChanged;
+  final VoidCallback onReset;
 
   @override
   Widget build(BuildContext context) {
@@ -86,7 +294,9 @@ class _PrayerAlertCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.card,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.outline),
+        border: Border.all(
+          color: customized ? palette.gold : palette.outline,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,59 +323,294 @@ class _PrayerAlertCard extends StatelessWidget {
           ),
           if (enabled) ...<Widget>[
             const SizedBox(height: 4),
-            SegmentedButton<AdhanMode>(
-              segments: const <ButtonSegment<AdhanMode>>[
-                ButtonSegment<AdhanMode>(
-                  value: AdhanMode.sound,
-                  label: Text('بصوت'),
-                ),
-                ButtonSegment<AdhanMode>(
-                  value: AdhanMode.silent,
-                  label: Text('صامت'),
-                ),
-              ],
-              selected: <AdhanMode>{
-                alert.mode == AdhanMode.off ? AdhanMode.sound : alert.mode,
-              },
-              onSelectionChanged: (value) =>
-                  onChanged(alert.copyWith(mode: value.first)),
+            _AlertEditor(
+              alert: alert,
+              palette: palette,
+              onChanged: onChanged,
+              showMode: true,
             ),
+          ],
+          if (customized) ...<Widget>[
             const SizedBox(height: 8),
             Row(
               children: <Widget>[
-                Text('اهتزاز', style: text.bodySmall),
-                const Spacer(),
-                Switch(
-                  value: alert.vibrate,
-                  onChanged: (value) =>
-                      onChanged(alert.copyWith(vibrate: value)),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: palette.goldCapsule,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text('متعدّلة عن الافتراضي', style: text.labelSmall),
                 ),
-              ],
-            ),
-            Row(
-              children: <Widget>[
-                Text('تذكير قبل الأذان', style: text.bodySmall),
                 const Spacer(),
-                DropdownButton<int>(
-                  value: alert.preMinutes,
-                  underline: const SizedBox.shrink(),
-                  items: const <DropdownMenuItem<int>>[
-                    DropdownMenuItem<int>(value: 0, child: Text('مفيش')),
-                    DropdownMenuItem<int>(value: 5, child: Text('5 دقايق')),
-                    DropdownMenuItem<int>(value: 10, child: Text('10 دقايق')),
-                    DropdownMenuItem<int>(value: 15, child: Text('15 دقيقة')),
-                    DropdownMenuItem<int>(value: 30, child: Text('30 دقيقة')),
-                  ],
-                  onChanged: (value) {
-                    if (value != null) {
-                      onChanged(alert.copyWith(preMinutes: value));
-                    }
-                  },
+                TextButton(
+                  onPressed: onReset,
+                  child: const Text('رجّع للافتراضي'),
                 ),
               ],
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// محرّر إعداد واحد: الوضع (صوت/صامت)، الاهتزاز، والتذكير قبل الأذان.
+class _AlertEditor extends StatelessWidget {
+  const _AlertEditor({
+    required this.alert,
+    required this.palette,
+    required this.onChanged,
+    this.showMode = true,
+  });
+
+  final PrayerAlert alert;
+  final AppPalette palette;
+  final ValueChanged<PrayerAlert> onChanged;
+  final bool showMode;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (showMode) ...<Widget>[
+          SegmentedButton<AdhanMode>(
+            segments: const <ButtonSegment<AdhanMode>>[
+              ButtonSegment<AdhanMode>(
+                value: AdhanMode.sound,
+                label: Text('بصوت'),
+              ),
+              ButtonSegment<AdhanMode>(
+                value: AdhanMode.silent,
+                label: Text('صامت'),
+              ),
+            ],
+            selected: <AdhanMode>{
+              alert.mode == AdhanMode.off ? AdhanMode.sound : alert.mode,
+            },
+            onSelectionChanged: (value) =>
+                onChanged(alert.copyWith(mode: value.first)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Row(
+          children: <Widget>[
+            Text('اهتزاز', style: text.bodySmall),
+            const Spacer(),
+            Switch(
+              value: alert.vibrate,
+              onChanged: (value) => onChanged(alert.copyWith(vibrate: value)),
+            ),
+          ],
+        ),
+        Row(
+          children: <Widget>[
+            Text('تذكير قبل الأذان', style: text.bodySmall),
+            const Spacer(),
+            DropdownButton<int>(
+              value: alert.preMinutes,
+              underline: const SizedBox.shrink(),
+              items: const <DropdownMenuItem<int>>[
+                DropdownMenuItem<int>(value: 0, child: Text('مفيش')),
+                DropdownMenuItem<int>(value: 5, child: Text('5 دقايق')),
+                DropdownMenuItem<int>(value: 10, child: Text('10 دقايق')),
+                DropdownMenuItem<int>(value: 15, child: Text('15 دقيقة')),
+                DropdownMenuItem<int>(value: 30, child: Text('30 دقيقة')),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  onChanged(alert.copyWith(preMinutes: value));
+                }
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// اختيار صوت الأذان: التسجيلات المدمجة، أو ملف من جهاز المستخدم،
+/// مع زرار تجربة بيشغّل الصوت على طول.
+class _SoundCard extends StatefulWidget {
+  const _SoundCard({
+    required this.settings,
+    required this.palette,
+    required this.onSelectSound,
+    required this.onPickFile,
+  });
+
+  final AdhanSettings settings;
+  final AppPalette palette;
+  final ValueChanged<String> onSelectSound;
+  final Future<void> Function() onPickFile;
+
+  @override
+  State<_SoundCard> createState() => _SoundCardState();
+}
+
+class _SoundCardState extends State<_SoundCard> {
+  bool _playing = false;
+
+  @override
+  void dispose() {
+    // التجربة ما تفضلش شغالة بعد ما المستخدم يسيب الشاشة.
+    stopSound();
+    super.dispose();
+  }
+
+  Future<void> _preview() async {
+    final settings = widget.settings;
+    setState(() => _playing = true);
+    final ok = settings.sound.isCustom
+        ? await playSoundFile(settings.customSoundPath ?? '')
+        : await playRawSound(settings.sound.rawName ?? 'adhan');
+    if (!mounted) return;
+    // الصوت بيقف لوحده لما يخلص، بس بنرجّع الحالة بعد مدة قصيرة عشان
+    // الزرار ما يفضلش شكله شغّال.
+    await Future<void>.delayed(const Duration(seconds: 3));
+    if (!mounted) return;
+    setState(() => _playing = false);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('مش قادر أشغّل الصوت ده.')),
+      );
+    }
+  }
+
+  Future<void> _stop() async {
+    await stopSound();
+    if (!mounted) return;
+    setState(() => _playing = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = widget.palette;
+    final text = Theme.of(context).textTheme;
+    final settings = widget.settings;
+    final customMissing =
+        settings.sound.isCustom && (settings.customSoundPath?.isEmpty ?? true);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Text('صوت الأذان', style: text.titleSmall),
+              const Spacer(),
+              if (_playing)
+                TextButton.icon(
+                  onPressed: _stop,
+                  icon: const Icon(Icons.stop, size: 18),
+                  label: const Text('إيقاف'),
+                )
+              else
+                TextButton.icon(
+                  onPressed: _preview,
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                  label: const Text('تجربة'),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (final sound in AdhanSound.bundled) ...<Widget>[
+            _SoundTile(
+              title: sound.title,
+              subtitle: sound.description,
+              selected: settings.soundId == sound.id,
+              palette: palette,
+              onTap: () => widget.onSelectSound(sound.id),
+            ),
+          ],
+          _SoundTile(
+            title: AdhanSound.custom.title,
+            subtitle: customMissing
+                ? 'لسه ما اخترتش ملف'
+                : (settings.customSoundName ?? 'ملف من جهازك'),
+            selected: settings.soundId == AdhanSound.customId,
+            palette: palette,
+            onTap: widget.onPickFile,
+          ),
+          if (customMissing && settings.soundId == AdhanSound.customId)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                'مفيش ملف متسجل، فالإشعار هيستخدم الأذان الافتراضي لحد ما تختار ملف.',
+                style: text.bodySmall?.copyWith(color: palette.textMuted),
+              ),
+            ),
+          const SizedBox(height: 4),
+          Text(
+            'التسجيلات المدمجة من Wikimedia Commons بترخيص CC0. التفاصيل في "عن التطبيق".',
+            style: text.bodySmall?.copyWith(color: palette.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SoundTile extends StatelessWidget {
+  const _SoundTile({
+    required this.title,
+    required this.subtitle,
+    required this.selected,
+    required this.palette,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final bool selected;
+  final AppPalette palette;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: <Widget>[
+            Icon(
+              selected
+                  ? Icons.radio_button_checked
+                  : Icons.radio_button_unchecked,
+              size: 20,
+              color: selected ? palette.gold : palette.textMuted,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(title, style: text.bodyMedium),
+                  Text(
+                    subtitle,
+                    style: text.labelSmall?.copyWith(color: palette.textMuted),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

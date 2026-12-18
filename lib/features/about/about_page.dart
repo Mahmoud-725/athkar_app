@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/app_info.dart';
+import '../../core/providers/package_info_provider.dart';
 import '../../core/theme/app_palette.dart';
 
 /// شاشة «عن التطبيق»: الإصدار، مصادر البيانات وتراخيصها، وشكر.
@@ -12,6 +13,10 @@ class AboutPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = Theme.of(context).extension<AppPalette>()!;
     final text = Theme.of(context).textTheme;
+    final info = ref.watch(packageInfoProvider).value;
+    final versionLine = info == null
+        ? 'الإصدار …'
+        : 'الإصدار ${info.version} (بناء ${info.buildNumber})';
 
     return Scaffold(
       appBar: AppBar(title: const Text('عن التطبيق')),
@@ -31,7 +36,7 @@ class AboutPage extends ConsumerWidget {
                 Text(kAppName, style: text.headlineSmall),
                 const SizedBox(height: 4),
                 Text(
-                  'الإصدار $kAppVersion (بناء $kAppBuild)',
+                  versionLine,
                   textDirection: TextDirection.ltr,
                   style: text.bodySmall,
                 ),

@@ -1,8 +1,8 @@
-/// معلومات التطبيق ومصادر البيانات. الإصدار بيتحدّث مع كل خطوة
-/// (نفس رقم version في pubspec.yaml).
+/// معلومات التطبيق ومصادر البيانات.
+///
+/// الإصدار ورقم البناء بيتقروا وقت التشغيل من الحزمة نفسها
+/// (`packageInfoProvider`)، مش مكتوبين باليد هنا.
 const String kAppName = 'أذكار';
-const String kAppVersion = '1.0.0';
-const String kAppBuild = '2006';
 
 class DataSource {
   const DataSource({
@@ -28,11 +28,13 @@ const List<DataSource> kDataSources = <DataSource>[
     url: 'https://github.com/asellam/HisnElMuslim',
   ),
   DataSource(
-    title: 'صوت الأذان',
+    title: 'أصوات الأذان',
     description:
-        'تسجيل الأذان بصوت Aaqib Azeez، من Wikimedia Commons.',
+        'تلات تسجيلات أذان من Wikimedia Commons: Aaqib Azeez (رافع: Atcovi)، '
+        'Adam-synagda، وAishatu98. التسجيلات من مصادر حرة، والتطبيق بيسمح '
+        'كمان باختيار ملف صوت من جهازك.',
     license: 'CC0 1.0 (Public Domain Dedication)',
-    url: 'https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3',
+    url: 'https://commons.wikimedia.org/wiki/Category:Adhan',
   ),
   DataSource(
     title: 'حساب مواقيت الصلاة والقبلة',

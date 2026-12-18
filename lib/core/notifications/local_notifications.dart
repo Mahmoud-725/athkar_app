@@ -18,8 +18,18 @@ Future<void> ensureTimezones() async {
   _timezonesReady = true;
 }
 
-/// بينشئ نسخة مهيّأة من البلجن. آمن يتنادى أكتر من مرة.
-Future<FlutterLocalNotificationsPlugin> initLocalNotifications() async {
+Future<FlutterLocalNotificationsPlugin>? _sharedPlugin;
+
+/// النسخة الواحدة المشتركة من بلجن الإشعارات لكل التطبيق.
+///
+/// قبل كده كان تذكير الورد والأذان بيعملوا نسختين كل واحدة بتعمل
+/// `initialize()` لوحدها. النسخة الواحدة بتمنع إن التهيئة تتكرر وتصفّر
+/// أي حالة مشتركة.
+Future<FlutterLocalNotificationsPlugin> initLocalNotifications() {
+  return _sharedPlugin ??= _createPlugin();
+}
+
+Future<FlutterLocalNotificationsPlugin> _createPlugin() async {
   await ensureTimezones();
   final plugin = FlutterLocalNotificationsPlugin();
   await plugin.initialize(
@@ -28,6 +38,32 @@ Future<FlutterLocalNotificationsPlugin> initLocalNotifications() async {
     ),
   );
   return plugin;
+}
+
+/// هل إشعارات التطبيق مفتوحة من إعدادات النظام؟
+Future<bool> notificationsAreEnabled() async {
+  try {
+    final plugin = await initLocalNotifications();
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    return await android?.areNotificationsEnabled() ?? false;
+  } catch (_) {
+    // لو البلجن مش متاح (اختبار مثلًا) بنفترض إنها مفتوحة، عشان ما نعرضش
+    // تحذير كاذب للمستخدم.
+    return true;
+  }
+}
+
+/// بيطلب إذن الإشعارات. بيرجع false لو المستخدم رفض.
+Future<bool> askNotificationsPermission() async {
+  final plugin = await initLocalNotifications();
+  final android = plugin
+      .resolvePlatformSpecificImplementation<
+        AndroidFlutterLocalNotificationsPlugin
+      >();
+  return await android?.requestNotificationsPermission() ?? false;
 }
 
 /// وقت اليوم التالي (أو النهاردة لو لسه مجاش) لساعة ودقيقة محددة.

@@ -1,10 +1,11 @@
-import 'dart:async';
-
 import 'package:adhan/adhan.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../core/providers/clock_providers.dart';
 import '../domain/prayer_models.dart';
+
+export '../../../core/providers/clock_providers.dart';
 
 /// مكان الحساب. لو الجهاز مش مدّي موقع (أو الإذن مرفوض) بنرجع للقاهرة،
 /// والتطبيق بيفضل شغال ويعرض المواقيت مع تنبيه إن الموقع تقديري.
@@ -91,19 +92,14 @@ final calculationSettingsProvider =
       CalculationSettingsNotifier.new,
     );
 
-/// ساعة بتدق كل ثانية، والعد التنازلي بيقرا منها.
-final clockProvider = StreamProvider<DateTime>((ref) {
-  return Stream<DateTime>.periodic(
-    const Duration(seconds: 1),
-    (_) => DateTime.now(),
-  );
-});
-
 /// مواقيت اليوم لمكان الحساب والإعدادات الحالية.
+///
+/// الحساب بيتم مرة واحدة لكل (يوم + موقع + إعدادات) — مش كل ثانية — لأن
+/// PrayerTimes حساب فلكي. العد التنازلي لوحده هو اللي بيقرا [clockProvider].
 final prayerDayProvider = Provider<PrayerDay?>((ref) {
   final location = ref.watch(appLocationProvider).value;
   final settings = ref.watch(calculationSettingsProvider);
-  final now = ref.watch(clockProvider).value ?? DateTime.now();
+  final day = ref.watch(todayProvider).value ?? _today();
   if (location == null) return null;
 
   final parameters = settings.method.getParameters()
@@ -111,7 +107,7 @@ final prayerDayProvider = Provider<PrayerDay?>((ref) {
 
   final times = PrayerTimes(
     Coordinates(location.latitude, location.longitude),
-    DateComponents.from(now),
+    DateComponents.from(day),
     parameters,
   );
 
@@ -132,11 +128,13 @@ final prayerDayProvider = Provider<PrayerDay?>((ref) {
       ),
   };
 
-  return PrayerDay(
-    date: DateTime(now.year, now.month, now.day),
-    times: adjusted,
-  );
+  return PrayerDay(date: day, times: adjusted);
 });
+
+DateTime _today() {
+  final now = DateTime.now();
+  return DateTime(now.year, now.month, now.day);
+}
 
 /// الصلاة القادمة والعد التنازلي بتاعها.
 final nextPrayerProvider = Provider<NextPrayerInfo?>((ref) {

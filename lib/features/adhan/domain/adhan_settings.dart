@@ -1,4 +1,5 @@
 import '../../prayer/domain/prayer_models.dart';
+import 'adhan_sound.dart';
 
 /// وضع الإشعار لكل صلاة.
 enum AdhanMode {
@@ -53,6 +54,17 @@ class PrayerAlert {
     'preMinutes': preMinutes,
   };
 
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PrayerAlert &&
+          other.mode == mode &&
+          other.vibrate == vibrate &&
+          other.preMinutes == preMinutes;
+
+  @override
+  int get hashCode => Object.hash(mode, vibrate, preMinutes);
+
   factory PrayerAlert.fromJson(Map<String, dynamic> json) {
     final modeName = json['mode'] as String? ?? AdhanMode.off.name;
     return PrayerAlert(
@@ -66,11 +78,35 @@ class PrayerAlert {
   }
 }
 
-/// إعدادات الأذان لكل الصلوات الخمس.
+/// إعدادات الأذان: مفتاح عام، إعداد افتراضي بيتطبق على أي صلاة لسه على
+/// الافتراضي، و override اختياري لكل صلاة لوحدها.
 class AdhanSettings {
-  const AdhanSettings({required this.alerts});
+  const AdhanSettings({
+    required this.masterEnabled,
+    required this.defaults,
+    required this.overrides,
+    this.soundId = 'adhan',
+    this.customSoundPath,
+    this.customSoundName,
+  });
 
-  final Map<PrayerSlot, PrayerAlert> alerts;
+  /// المفتاح العام. لو مقفول مفيش أي أذان بيتجدول.
+  final bool masterEnabled;
+
+  /// الإعداد الافتراضي العام (صوت/صامت، اهتزاز، تذكير قبل الأذان).
+  final PrayerAlert defaults;
+
+  /// الصلوات اللي ليها إعداد مختلف عن الافتراضي.
+  final Map<PrayerSlot, PrayerAlert> overrides;
+
+  /// الصوت المختار: معرّف من [AdhanSound.bundled] أو [AdhanSound.customId].
+  final String soundId;
+
+  /// مسار نسخة الملف المخصص جوه مساحة التطبيق.
+  final String? customSoundPath;
+
+  /// الاسم اللي المستخدم شافه للملف المخصص.
+  final String? customSoundName;
 
   static const List<PrayerSlot> prayers = <PrayerSlot>[
     PrayerSlot.fajr,
@@ -81,38 +117,151 @@ class AdhanSettings {
   ];
 
   factory AdhanSettings.defaults() {
-    return AdhanSettings(
-      alerts: <PrayerSlot, PrayerAlert>{
-        for (final slot in prayers)
-          slot: const PrayerAlert(mode: AdhanMode.sound),
-      },
+    return const AdhanSettings(
+      masterEnabled: false,
+      defaults: PrayerAlert(mode: AdhanMode.sound),
+      overrides: <PrayerSlot, PrayerAlert>{},
     );
   }
 
-  PrayerAlert alertFor(PrayerSlot slot) =>
-      alerts[slot] ?? const PrayerAlert(mode: AdhanMode.off);
+  AdhanSound get sound => AdhanSound.byId(soundId);
 
-  AdhanSettings withAlert(PrayerSlot slot, PrayerAlert alert) {
+  /// هل الصوت المختار جاهز فعلًا (الملف المخصص موجود)؟
+  bool get hasUsableSound =>
+      !sound.isCustom || (customSoundPath?.isNotEmpty ?? false);
+
+  /// الإعداد الفعلي لأي صلاة: الـ override لو موجود، وإلا الافتراضي.
+  PrayerAlert alertFor(PrayerSlot slot) => overrides[slot] ?? defaults;
+
+  bool isCustomized(PrayerSlot slot) => overrides.containsKey(slot);
+
+  bool get hasOverrides => overrides.isNotEmpty;
+
+  AdhanSettings copyWith({
+    bool? masterEnabled,
+    PrayerAlert? defaults,
+    Map<PrayerSlot, PrayerAlert>? overrides,
+    String? soundId,
+    String? customSoundPath,
+    String? customSoundName,
+    bool clearCustomSound = false,
+  }) {
     return AdhanSettings(
-      alerts: <PrayerSlot, PrayerAlert>{...alerts, slot: alert},
+      masterEnabled: masterEnabled ?? this.masterEnabled,
+      defaults: defaults ?? this.defaults,
+      overrides: overrides ?? this.overrides,
+      soundId: soundId ?? this.soundId,
+      customSoundPath: clearCustomSound
+          ? null
+          : (customSoundPath ?? this.customSoundPath),
+      customSoundName: clearCustomSound
+          ? null
+          : (customSoundName ?? this.customSoundName),
     );
   }
 
+  /// اختيار تسجيل مدمج.
+  AdhanSettings withBundledSound(String id) => copyWith(soundId: id);
+
+  /// اختيار ملف من جهاز المستخدم (نسخة محفوظة في مساحة التطبيق).
+  AdhanSettings withCustomSound({
+    required String path,
+    required String name,
+  }) => copyWith(
+    soundId: AdhanSound.customId,
+    customSoundPath: path,
+    customSoundName: name,
+  );
+
+  AdhanSettings withMaster(bool value) => copyWith(masterEnabled: value);
+
+  /// تغيير الافتراضي العام. الصلوات اللي كانت على الافتراضي القديم بقت
+  /// على الافتراضي الجديد، والـ overrides زي ما هي.
+  AdhanSettings withDefaults(PrayerAlert value) {
+    final next = <PrayerSlot, PrayerAlert>{};
+    for (final entry in overrides.entries) {
+      // الـ override اللي بقى مساوي للافتراضي الجديد بيتشال.
+      if (entry.value != value) next[entry.key] = entry.value;
+    }
+    return copyWith(defaults: value, overrides: next);
+  }
+
+  /// override لصلاة واحدة. لو بقى زي الافتراضي بالظبط بيتشال عشان
+  /// يفضل متابع الافتراضي.
+  AdhanSettings withOverride(PrayerSlot slot, PrayerAlert alert) {
+    final next = <PrayerSlot, PrayerAlert>{...overrides};
+    if (alert == defaults) {
+      next.remove(slot);
+    } else {
+      next[slot] = alert;
+    }
+    return copyWith(overrides: next);
+  }
+
+  AdhanSettings withoutOverride(PrayerSlot slot) {
+    final next = <PrayerSlot, PrayerAlert>{...overrides}..remove(slot);
+    return copyWith(overrides: next);
+  }
+
+  /// في حاجة محتاجة جدولة فعلًا؟
   bool get anyEnabled =>
-      alerts.values.any((alert) => alert.mode != AdhanMode.off);
+      masterEnabled &&
+      prayers.any((slot) => alertFor(slot).mode != AdhanMode.off);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-    for (final entry in alerts.entries) entry.key.name: entry.value.toJson(),
+    'master': masterEnabled,
+    'defaults': defaults.toJson(),
+    'overrides': <String, dynamic>{
+      for (final entry in overrides.entries) entry.key.name: entry.value.toJson(),
+    },
+    'soundId': soundId,
+    'customSoundPath': customSoundPath,
+    'customSoundName': customSoundName,
   };
 
+  /// بيقرا الشكل الجديد، وبيقرا كمان الشكل القديم (خريطة صلاة -> إعداد)
+  /// اللي كان محفوظ قبل ما المفتاح العام يتضاف.
   factory AdhanSettings.fromJson(Map<String, dynamic> json) {
-    final alerts = <PrayerSlot, PrayerAlert>{};
+    final rawDefaults = json['defaults'];
+    final rawOverrides = json['overrides'];
+
+    if (rawDefaults is Map<String, dynamic> && rawOverrides is Map) {
+      final overrides = <PrayerSlot, PrayerAlert>{};
+      for (final slot in prayers) {
+        final raw = rawOverrides[slot.name];
+        if (raw is Map<String, dynamic>) {
+          overrides[slot] = PrayerAlert.fromJson(raw);
+        }
+      }
+      return AdhanSettings(
+        masterEnabled: (json['master'] as bool?) ?? false,
+        defaults: PrayerAlert.fromJson(rawDefaults),
+        overrides: overrides,
+        soundId: (json['soundId'] as String?) ?? 'adhan',
+        customSoundPath: json['customSoundPath'] as String?,
+        customSoundName: json['customSoundName'] as String?,
+      );
+    }
+
+    // الشكل القديم: كل صلاة كان ليها إعداد صريح.
+    final legacy = <PrayerSlot, PrayerAlert>{};
     for (final slot in prayers) {
       final raw = json[slot.name];
-      alerts[slot] = raw is Map<String, dynamic>
-          ? PrayerAlert.fromJson(raw)
-          : const PrayerAlert(mode: AdhanMode.off);
+      if (raw is Map<String, dynamic>) {
+        legacy[slot] = PrayerAlert.fromJson(raw);
+      }
     }
-    return AdhanSettings(alerts: alerts);
+    final enabled = legacy.values.where((a) => a.mode != AdhanMode.off);
+    final defaults = enabled.isEmpty
+        ? const PrayerAlert(mode: AdhanMode.sound)
+        : enabled.first;
+    return AdhanSettings(
+      masterEnabled: enabled.isNotEmpty,
+      defaults: defaults,
+      overrides: <PrayerSlot, PrayerAlert>{
+        for (final entry in legacy.entries)
+          if (entry.value != defaults) entry.key: entry.value,
+      },
+    );
   }
 }

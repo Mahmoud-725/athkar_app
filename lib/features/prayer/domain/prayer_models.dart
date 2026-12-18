@@ -92,6 +92,26 @@ class PrayerDay {
     return null;
   }
 
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    if (other is! PrayerDay) return false;
+    if (date != other.date) return false;
+    if (times.length != other.times.length) return false;
+    for (final entry in times.entries) {
+      if (other.times[entry.key] != entry.value) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    date,
+    Object.hashAll(
+      PrayerSlot.values.map((slot) => times[slot]),
+    ),
+  );
+
   /// الصلاة الحالية (اللي وقتها دخل ولسه اللي بعده ما جاش).
   PrayerSlot? currentAt(DateTime now) {
     PrayerSlot? current;

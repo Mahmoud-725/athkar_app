@@ -34,7 +34,7 @@ class AdhkarPage extends ConsumerWidget {
           Column(
             children: <Widget>[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                padding: const EdgeInsets.symmetric(vertical: 8),
                 child: _PeriodChips(
                   selected: period,
                   palette: palette,
@@ -109,6 +109,9 @@ class _PeriodChips extends StatelessWidget {
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
+        // حشوة جوه السكرول بدل حشوة براه، فالشرايط بتفضل تتحرك لحافة
+        // الشاشة وآخر شريط مش بيتقص عند الحافة.
+        padding: const EdgeInsets.symmetric(horizontal: 16),
         itemCount: AdhkarPeriod.values.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
