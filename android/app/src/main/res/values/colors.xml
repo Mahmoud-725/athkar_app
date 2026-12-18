@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- لون خلفية أيقونة التطبيق والسبلاش (نفس primary في السبيك) -->
+    <color name="ic_launcher_background">#1B6B50</color>
+    <color name="splash_background">#F6F1E4</color>
+</resources>

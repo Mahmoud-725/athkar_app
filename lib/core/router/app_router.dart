@@ -6,8 +6,11 @@ import '../../features/adhkar/adhkar_page.dart';
 import '../../features/home/home_page.dart';
 import '../../features/memorization/memorization_page.dart';
 import '../../features/prayer/prayer_times_page.dart';
+import '../../features/about/about_page.dart';
 import '../../features/adhan/adhan_settings_page.dart';
+import '../../features/memorization/memorization_review_page.dart';
 import '../../features/qibla/qibla_page.dart';
+import '../../features/settings/settings_page.dart';
 import '../../features/quran/quran_page.dart';
 import '../widgets/app_shell.dart';
 
@@ -23,7 +26,20 @@ final routerProvider = Provider<GoRouter>((ref) {
         branches: <StatefulShellBranch>[
           StatefulShellBranch(
             routes: <RouteBase>[
-              GoRoute(path: '/home', builder: (context, state) => const HomePage()),
+              GoRoute(
+                path: '/home',
+                builder: (context, state) => const HomePage(),
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'settings',
+                    builder: (context, state) => const SettingsPage(),
+                  ),
+                  GoRoute(
+                    path: 'about',
+                    builder: (context, state) => const AboutPage(),
+                  ),
+                ],
+              ),
             ],
           ),
           StatefulShellBranch(
@@ -65,6 +81,13 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/memorization',
                 builder: (context, state) => const MemorizationPage(),
+                routes: <RouteBase>[
+                  GoRoute(
+                    path: 'review',
+                    builder: (context, state) =>
+                        const MemorizationReviewPage(),
+                  ),
+                ],
               ),
             ],
           ),

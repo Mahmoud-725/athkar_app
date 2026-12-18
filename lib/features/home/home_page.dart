@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/utils/date_text.dart';
+import '../adhkar/domain/dhikr.dart';
+import '../adhkar/providers/adhkar_providers.dart';
 import '../prayer/providers/prayer_providers.dart';
 import 'providers/home_providers.dart';
 import 'widgets/dhikr_progress_card.dart';
@@ -26,19 +29,36 @@ class HomePage extends ConsumerWidget {
     final palette = Theme.of(context).extension<AppPalette>()!;
     final text = Theme.of(context).textTheme;
     final now = ref.watch(clockProvider).value ?? DateTime.now();
-    final morning = ref.watch(morningAdhkarProgressProvider);
-    final evening = ref.watch(eveningAdhkarProgressProvider);
+    // الأرقام الحقيقية من assets/adhkar/adhkar.json (24 صباح، 22 مساء).
+    final morning = ref.watch(adhkarProgressProvider(AdhkarPeriod.morning));
+    final evening = ref.watch(adhkarProgressProvider(AdhkarPeriod.evening));
     final lastRead = ref.watch(lastReadProvider);
     final location = ref.watch(appLocationProvider).value;
 
     return ListView(
       padding: EdgeInsets.zero,
       children: <Widget>[
-        _Header(
-          palette: palette,
-          text: text,
-          date: now,
-          isFallbackLocation: location?.isFallback ?? false,
+        Stack(
+          children: <Widget>[
+            _Header(
+              palette: palette,
+              text: text,
+              date: now,
+              isFallbackLocation: location?.isFallback ?? false,
+            ),
+            PositionedDirectional(
+              top: 8,
+              end: 8,
+              child: IconButton(
+                tooltip: 'الإعدادات',
+                onPressed: () => context.push('/home/settings'),
+                icon: Icon(
+                  Icons.settings_outlined,
+                  color: palette.textMuted,
+                ),
+              ),
+            ),
+          ],
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),

@@ -13,14 +13,6 @@ import 'test_fonts.dart';
 /// وقت ثابت للاختبار.
 final DateTime _fixedNow = DateTime(2026, 12, 17, 15, 30);
 
-class _FixedDhikr extends DhikrProgressNotifier {
-  _FixedDhikr({required this.done, required super.total});
-
-  final int done;
-
-  @override
-  DhikrProgress build() => DhikrProgress(done: done, total: total);
-}
 
 final _overrides = [
   adhkarDataProvider.overrideWith(
@@ -49,8 +41,6 @@ final _overrides = [
   lastReadProvider.overrideWith(
     (ref) => const LastRead(surahName: 'البقرة', page: 25),
   ),
-  morningAdhkarProgressProvider.overrideWith(() => _FixedDhikr(done: 3, total: 12)),
-  eveningAdhkarProgressProvider.overrideWith(() => _FixedDhikr(done: 7, total: 12)),
 ];
 
 void main() {

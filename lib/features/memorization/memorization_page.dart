@@ -1,9 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:go_router/go_router.dart';
+
 import '../../core/theme/app_palette.dart';
 import 'domain/memorization_models.dart';
 import 'providers/memorization_providers.dart';
+import 'providers/review_providers.dart';
 
 /// تبويب حفظي: خطة الحفظ الحالية، تسجيل صفحات النهاردة، وسجل آخر الأيام.
 class MemorizationPage extends ConsumerWidget {
@@ -42,6 +45,8 @@ class MemorizationPage extends ConsumerWidget {
             palette: palette,
             onChange: notifier.setDailyTarget,
           ),
+          const SizedBox(height: 12),
+          _ReviewCard(palette: palette),
           const SizedBox(height: 12),
           const _ReminderCard(),
           const SizedBox(height: 12),
@@ -644,6 +649,46 @@ class _NumberField extends StatelessWidget {
           onChanged(parsed);
         }
       },
+    );
+  }
+}
+
+/// كارت المراجعة: بيفتح شاشة المراجعة والاختبار.
+class _ReviewCard extends ConsumerWidget {
+  const _ReviewCard({required this.palette});
+
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final text = Theme.of(context).textTheme;
+    final due = ref.watch(pagesDueForReviewProvider);
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('المراجعة والاختبار', style: text.titleSmall),
+          const SizedBox(height: 4),
+          Text(
+            due.isEmpty
+                ? 'مفيش صفحات مستحقة للمراجعة.'
+                : '${due.length} صفحة محتاجة مراجعة.',
+            style: text.bodySmall,
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: () => context.push('/memorization/review'),
+            icon: const Icon(Icons.replay_outlined, size: 18),
+            label: const Text('افتح المراجعة'),
+          ),
+        ],
+      ),
     );
   }
 }
