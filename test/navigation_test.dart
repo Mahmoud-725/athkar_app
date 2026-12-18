@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:athkar_app/features/home/providers/home_providers.dart';
+import 'package:athkar_app/features/quran/providers/quran_providers.dart';
 import 'package:athkar_app/features/prayer/providers/prayer_providers.dart';
 import 'package:athkar_app/features/adhkar/domain/dhikr.dart';
 import 'package:athkar_app/features/adhkar/providers/adhkar_providers.dart';
@@ -40,7 +41,7 @@ final _overrides = [
     ),
   ),
   lastReadProvider.overrideWith(
-    (ref) => const LastRead(surahName: 'البقرة', page: 25),
+    (ref) => const QuranLastRead(surahName: 'البقرة', page: 25),
   ),
 ];
 

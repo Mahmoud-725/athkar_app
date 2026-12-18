@@ -88,7 +88,7 @@ Widget _preview(ThemeData theme) {
               const SizedBox(height: 12),
               Row(
                 children: <Widget>[
-                  _swatch('أساسي', AppColors.green),
+                  _swatch('أساسي', AppColors.lightPrimary),
                   const SizedBox(width: 8),
                   _swatch('ذهبي', AppColors.gold),
                   const SizedBox(width: 8),

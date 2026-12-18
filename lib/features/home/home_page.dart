@@ -2,20 +2,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../core/theme/app_palette.dart';
+import '../../core/theme/app_spacing.dart';
+import '../../core/theme/app_tokens.dart';
 import '../../core/utils/date_text.dart';
 import '../adhkar/domain/dhikr.dart';
 import '../adhkar/providers/adhkar_providers.dart';
 import '../prayer/providers/prayer_providers.dart';
 import 'providers/home_providers.dart';
-import 'widgets/dhikr_progress_card.dart';
-import 'widgets/last_read_card.dart';
-import 'widgets/next_prayer_card.dart';
+import 'widgets/hero_prayer_card.dart';
 import 'widgets/prayer_strip.dart';
-import 'painters/eight_star_painter.dart';
 
-/// الرئيسية: هيدر بنمط النجمة الثمانية، كارت الصلاة القادمة، شريط الصلوات،
-/// كارتي أذكار الصباح والمساء، وكارت آخر موضع في المصحف.
+/// الرئيسية بالهوية الجديدة: سطر تاريخ/مدينة، كارت هيرو عائم بقوس الشمس،
+/// شريط مواقيت بدون مربعات، وقائمة واحدة فيها الأذكار و«تابع القراءة».
 class HomePage extends ConsumerWidget {
   const HomePage({super.key, this.onOpenAdhkar, this.onOpenQuran});
 
@@ -26,142 +24,225 @@ class HomePage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final palette = Theme.of(context).extension<AppPalette>()!;
+    final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final now = ref.watch(clockProvider).value ?? DateTime.now();
-    // الأرقام الحقيقية من assets/adhkar/adhkar.json (24 صباح، 22 مساء).
-    final morning = ref.watch(adhkarProgressProvider(AdhkarPeriod.morning));
-    final evening = ref.watch(adhkarProgressProvider(AdhkarPeriod.evening));
-    final lastRead = ref.watch(lastReadProvider);
     final location = ref.watch(appLocationProvider).value;
+    final lastRead = ref.watch(lastReadProvider);
+
+    // أذكار الصباح من الفجر للظهر، وبعدها المساء.
+    final isMorning = now.hour >= 4 && now.hour < 12;
+    final period = isMorning ? AdhkarPeriod.morning : AdhkarPeriod.evening;
+    final progress = ref.watch(adhkarProgressProvider(period));
 
     return ListView(
-      padding: EdgeInsets.zero,
+      padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xl),
       children: <Widget>[
-        Stack(
-          children: <Widget>[
-            _Header(
-              palette: palette,
-              text: text,
-              date: now,
-              isFallbackLocation: location?.isFallback ?? false,
-            ),
-            PositionedDirectional(
-              top: 8,
-              end: 8,
-              child: IconButton(
-                tooltip: 'الإعدادات',
-                onPressed: () => context.push('/home/settings'),
-                icon: Icon(
-                  Icons.settings_outlined,
-                  color: palette.textMuted,
+        // سطر علوي صغير: التاريخ الهجري يمين والمدينة يسار.
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg,
+            0,
+            AppSpacing.xs,
+            0,
+          ),
+          child: Row(
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  DateText.hijri(now),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.labelMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          child: Column(
-            children: <Widget>[
-              const NextPrayerCard(),
-              const SizedBox(height: 12),
-              const PrayerStrip(),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: DhikrProgressCard(
-                      title: 'أذكار الصباح',
-                      icon: Icons.wb_sunny_outlined,
-                      done: morning.done,
-                      total: morning.total,
-                      onTap: onOpenAdhkar ?? () {},
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: DhikrProgressCard(
-                      title: 'أذكار المساء',
-                      icon: Icons.nightlight_outlined,
-                      done: evening.done,
-                      total: evening.total,
-                      onTap: onOpenAdhkar ?? () {},
-                    ),
-                  ),
-                ],
+              const Spacer(),
+              Icon(
+                location?.isFallback ?? true
+                    ? Icons.location_off_outlined
+                    : Icons.location_on_outlined,
+                size: 14,
+                color: scheme.onSurfaceVariant,
               ),
-              const SizedBox(height: 12),
-              LastReadCard(lastRead: lastRead, onTap: onOpenQuran ?? () {}),
+              const SizedBox(width: AppSpacing.xxs),
+              Text(
+                location?.label ?? 'القاهرة',
+                style: text.labelMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
+              ),
+              IconButton(
+                tooltip: 'الإعدادات',
+                onPressed: () => context.push('/home/settings'),
+                icon: const Icon(Icons.settings_outlined, size: 20),
+              ),
             ],
           ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        const HeroPrayerCard(),
+        const SizedBox(height: AppSpacing.lg),
+        const PrayerStrip(),
+        const SizedBox(height: AppSpacing.lg),
+        _LiftedList(
+          children: <Widget>[
+            _ListRow(
+              icon: isMorning ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
+              title: isMorning ? 'أذكار الصباح' : 'أذكار المساء',
+              subtitle: '${progress.done} من ${progress.total}',
+              onTap: onOpenAdhkar ?? () {},
+            ),
+            const _Hairline(),
+            _ListRow(
+              icon: Icons.menu_book_outlined,
+              title: lastRead == null ? 'ابدأ القراءة' : 'تابع القراءة',
+              subtitle: lastRead == null
+                  ? 'لسه ما بدأتش'
+                  : 'سورة ${lastRead.surahName} — صفحة ${lastRead.page}',
+              trailing: lastRead == null
+                  ? null
+                  : _ThinProgress(value: lastRead.fraction),
+              onTap: onOpenQuran ?? () {},
+            ),
+          ],
         ),
       ],
     );
   }
 }
 
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.palette,
-    required this.text,
-    required this.date,
-    required this.isFallbackLocation,
-  });
+/// قائمة واحدة مرفوعة: سطح + ظل، حواف 20، وفواصل hairline.
+class _LiftedList extends StatelessWidget {
+  const _LiftedList({required this.children});
 
-  final AppPalette palette;
-  final TextTheme text;
-  final DateTime date;
-  final bool isFallbackLocation;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
-      child: EightStarBackground(
-        // النمط بيخف لتحت عشان ما يزاحمش النص.
-        fadeBottom: 0.2,
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 26),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Row(
-                  children: <Widget>[
-                    Icon(Icons.nightlight_round, size: 20, color: palette.gold),
-                    const SizedBox(width: 8),
-                    Text('أذكار', style: text.titleLarge),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Text(DateText.hijri(date), style: text.bodyMedium),
-                const SizedBox(height: 2),
-                Text(DateText.gregorian(date), style: text.bodySmall),
-                if (isFallbackLocation) ...<Widget>[
-                  const SizedBox(height: 8),
-                  Row(
-                    children: <Widget>[
-                      Icon(
-                        Icons.location_off_outlined,
-                        size: 14,
-                        color: palette.textMuted,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        'المواقيت محسوبة على القاهرة (الموقع مش متاح)',
-                        style: text.bodySmall,
-                      ),
-                    ],
-                  ),
-                ],
-              ],
+    final scheme = Theme.of(context).colorScheme;
+    final tokens = Theme.of(context).extension<AppTokens>()!;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Container(
+        decoration: BoxDecoration(
+          color: scheme.surfaceContainerLowest,
+          borderRadius: BorderRadius.circular(AppRadius.listCard),
+          boxShadow: tokens.shadowSoft,
+        ),
+        child: Column(children: children),
+      ),
+    );
+  }
+}
+
+class _ListRow extends StatelessWidget {
+  const _ListRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadius.listCard),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.md,
+          vertical: AppSpacing.sm,
+        ),
+        child: Row(
+          children: <Widget>[
+            Container(
+              width: AppRadius.iconBoxSize,
+              height: AppRadius.iconBoxSize,
+              decoration: BoxDecoration(
+                color: scheme.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(AppRadius.iconBox),
+              ),
+              child: Icon(icon, size: 18, color: scheme.onSurfaceVariant),
             ),
-          ),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(title, style: text.titleSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  if (trailing != null) ...<Widget>[
+                    const SizedBox(height: AppSpacing.xs),
+                    trailing!,
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            Icon(
+              Icons.chevron_left,
+              size: 20,
+              color: scheme.onSurfaceVariant,
+            ),
+          ],
         ),
       ),
+    );
+  }
+}
+
+/// شريط تقدم رفيع 3px نحاسي.
+class _ThinProgress extends StatelessWidget {
+  const _ThinProgress({required this.value});
+
+  final double value;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tokens = Theme.of(context).extension<AppTokens>()!;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(999),
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: 3,
+        backgroundColor: scheme.surfaceContainerHigh,
+        valueColor: AlwaysStoppedAnimation<Color>(tokens.brass),
+      ),
+    );
+  }
+}
+
+class _Hairline extends StatelessWidget {
+  const _Hairline();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = Theme.of(context).extension<AppTokens>()!;
+    return Divider(
+      height: AppStroke.hairline,
+      thickness: AppStroke.hairline,
+      color: tokens.hairline,
     );
   }
 }

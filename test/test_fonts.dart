@@ -14,6 +14,7 @@ Future<void> loadTestFonts() async {
       'assets/fonts/Cairo-Bold.ttf',
     ],
     'Amiri': <String>['assets/fonts/Amiri-Regular.ttf', 'assets/fonts/Amiri-Bold.ttf'],
+    'AmiriQuran': <String>['assets/fonts/AmiriQuran-Regular.ttf'],
   };
 
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];

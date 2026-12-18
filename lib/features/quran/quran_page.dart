@@ -10,7 +10,8 @@ class QuranPage extends StatelessWidget {
     return const ComingSoonPage(
       title: 'المصحف',
       icon: Icons.menu_book_outlined,
-      note: 'قارئ الصفحات والفهرس والبحث والعلامات في خطوة المصحف، بعد ما ترخيص الصور يتحدد.',
+      note: 'نص المصحف وحدود الصفحات اتحققوا وجاهزين في docs/quran، '
+          'والشاشة هتتبني بالهوية الجديدة لما نرجع للمصحف.',
     );
   }
 }

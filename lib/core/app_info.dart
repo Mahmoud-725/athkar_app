@@ -45,9 +45,18 @@ const List<DataSource> kDataSources = <DataSource>[
     url: 'https://pub.dev/packages/adhan',
   ),
   DataSource(
+    title: 'نص المصحف',
+    description:
+        'نص القرآن بالرسم العثماني من مشروع Tanzil، مقسوم على 604 صفحة بحدود '
+        'مصحف المدينة. النص منقول حرفيًا من غير أي تعديل.',
+    license: 'Tanzil Quran Text — نسخ حرفي مسموح مع الإسناد والربط بـ tanzil.net',
+    url: 'https://tanzil.net',
+  ),
+  DataSource(
     title: 'الخطوط',
-    description: 'Cairo للواجهة و Amiri لنصوص الأذكار.',
+    description:
+        'Cairo للواجهة، Amiri لنصوص الأذكار، وAmiri Quran لصفحات المصحف.',
     license: 'SIL Open Font License 1.1',
-    url: 'https://fonts.google.com',
+    url: 'https://github.com/aliftype/amiri',
   ),
 ];

@@ -1,12 +1,13 @@
+import 'dart:ui' show lerpDouble;
+
 import 'package:material_ui/material_ui.dart';
 
 import 'app_colors.dart';
 
-/// رموز دلالية (semantic tokens) زيادة على ColorScheme، بتتقرأ من الثيم:
-/// `Theme.of(context).extension<AppPalette>()!`.
+/// واجهة ألوان قديمة كانت الشاشات بتستخدمها. لسه بتتسجل في الثيم عشان
+/// الشاشات الحالية تفضل شغالة، لكن قيمها بقت من الهوية الجديدة.
 ///
-/// السبب إن فيها حاجات مش موجودة في ColorScheme زي شفافية نمط الهيدر
-/// وشفافية نقاط شاشة الأذكار، والـ painters في الخطوة 3 هتقراها من هنا.
+/// الشاشات الجديدة تاخد من `AppTokens` (نحاسي/خط شعري/تدرج/ظل) وColorScheme.
 @immutable
 class AppPalette extends ThemeExtension<AppPalette> {
   const AppPalette({
@@ -24,19 +25,12 @@ class AppPalette extends ThemeExtension<AppPalette> {
     required this.dotsOpacity,
   });
 
-  /// سطح الكروت فوق الخلفية.
   final Color card;
-
-  /// سطح أعلى درجة (شرايط، حقول، عناصر داخل الكارت).
   final Color cardHigh;
-
   final Color textMuted;
   final Color inactive;
   final Color outline;
-
-  /// كبسولة التبويب النشط: الذهبي بشفافية خفيفة.
   final Color goldCapsule;
-
   final Color gold;
   final Color mushafPaper;
   final Color mushafFrame;
@@ -44,38 +38,51 @@ class AppPalette extends ThemeExtension<AppPalette> {
 
   /// نمط النجمة الثمانية في هيدر الرئيسية: 22% فاتح و18% داكن.
   final double headerPatternOpacity;
-
-  /// نقاط خلفية شاشة الأذكار: 7%.
   final double dotsOpacity;
 
   static const AppPalette light = AppPalette(
-    card: AppColors.lightCard,
-    cardHigh: AppColors.lightCardHigh,
-    textMuted: AppColors.lightTextMuted,
-    inactive: AppColors.lightInactive,
-    outline: AppColors.lightOutline,
-    goldCapsule: Color(0x29C9A227), // ذهبي 16%
-    gold: AppColors.gold,
-    mushafPaper: AppColors.mushafPaper,
-    mushafFrame: AppColors.gold,
+    card: AppColors.lightSurface,
+    cardHigh: Color(0xFFF1EBDD),
+    textMuted: AppColors.lightTextVariant,
+    inactive: Color(0xFF98A29C),
+    outline: Color(0xFFE8E2D4),
+    goldCapsule: Color(0x24B08D3C),
+    gold: AppColors.lightBrass,
+    mushafPaper: AppColors.lightMushafPaper,
+    mushafFrame: AppColors.lightBrass,
     qiblaAligned: AppColors.qiblaAligned,
     headerPatternOpacity: 0.22,
     dotsOpacity: 0.07,
   );
 
   static const AppPalette dark = AppPalette(
-    card: AppColors.darkCard,
-    cardHigh: AppColors.darkCardHigh,
-    textMuted: AppColors.darkTextMuted,
-    inactive: AppColors.darkInactive,
-    outline: AppColors.darkOutline,
-    goldCapsule: Color(0x33C9A227), // ذهبي 20%
-    gold: AppColors.gold,
-    mushafPaper: AppColors.mushafPaper,
-    mushafFrame: AppColors.gold,
+    card: AppColors.darkSurface,
+    cardHigh: Color(0xFF17241E),
+    textMuted: AppColors.darkTextVariant,
+    inactive: Color(0xFF6E7C75),
+    outline: Color(0xFF22302A),
+    goldCapsule: Color(0x2EC9A55A),
+    gold: AppColors.darkBrass,
+    mushafPaper: AppColors.darkMushafPaper,
+    mushafFrame: AppColors.darkBrass,
     qiblaAligned: AppColors.qiblaAligned,
     headerPatternOpacity: 0.18,
     dotsOpacity: 0.07,
+  );
+
+  static const AppPalette reader = AppPalette(
+    card: AppColors.readerSurface,
+    cardHigh: Color(0xFFE7DDC2),
+    textMuted: Color(0xFF6B5F4A),
+    inactive: Color(0xFF9A8D74),
+    outline: Color(0x332A2118),
+    goldCapsule: Color(0x29C9A227),
+    gold: AppColors.readerFrame,
+    mushafPaper: AppColors.readerBg,
+    mushafFrame: AppColors.readerFrame,
+    qiblaAligned: AppColors.qiblaAligned,
+    headerPatternOpacity: 0.14,
+    dotsOpacity: 0.05,
   );
 
   @override
@@ -123,16 +130,17 @@ class AppPalette extends ThemeExtension<AppPalette> {
       mushafPaper: Color.lerp(mushafPaper, other.mushafPaper, t)!,
       mushafFrame: Color.lerp(mushafFrame, other.mushafFrame, t)!,
       qiblaAligned: Color.lerp(qiblaAligned, other.qiblaAligned, t)!,
-      headerPatternOpacity: lerpDouble(headerPatternOpacity, other.headerPatternOpacity, t)!,
+      headerPatternOpacity: lerpDouble(
+        headerPatternOpacity,
+        other.headerPatternOpacity,
+        t,
+      )!,
       dotsOpacity: lerpDouble(dotsOpacity, other.dotsOpacity, t)!,
     );
   }
 }
 
-/// lerp بسيط للأرقام بدون استيراد dart:ui في كل ملف.
-double? lerpDouble(num? a, num? b, double t) {
-  if (a == null && b == null) return null;
-  a ??= 0;
-  b ??= 0;
-  return (a + (b - a) * t).toDouble();
+/// اختصار للوصول: `context.tokens` و `context.palette`.
+extension ThemeAccess on BuildContext {
+  AppPalette get palette => Theme.of(this).extension<AppPalette>()!;
 }

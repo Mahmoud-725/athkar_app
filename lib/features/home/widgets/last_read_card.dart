@@ -1,13 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_palette.dart';
-import '../providers/home_providers.dart';
+import '../../quran/providers/quran_providers.dart';
 
 /// كارت آخر موضع في المصحف مع شريط تقدم من 604 صفحة.
 class LastReadCard extends StatelessWidget {
   const LastReadCard({super.key, required this.lastRead, required this.onTap});
 
-  final LastRead? lastRead;
+  final QuranLastRead? lastRead;
   final VoidCallback onTap;
 
   @override

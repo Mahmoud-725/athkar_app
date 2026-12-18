@@ -1,37 +1,47 @@
 import 'package:material_ui/material_ui.dart';
 
-/// الألوان الخام من مواصفات محمود.
+/// ألوان الهوية البصرية الجديدة (Editorial): أخضر عميق، نحاسي هادئ، وورق دافي.
 ///
-/// كل لون جديد يبدأ هنا، وبعدها يتستهلك عبر [AppPalette] حتى تفضل الشاشات
-/// بعيدة عن قيم الهيكس المباشرة.
+/// القاعدة: مفيش أسود أو أبيض نقي للنص، والنحاسي للتمييز بس مش كخلفية كبيرة.
+/// كل لون هنا خام؛ الشاشات بتاخده من [AppTokens] أو [AppPalette] مش من هنا.
 abstract final class AppColors {
-  /// الأخضر الأساسي (نفسه في الفاتح والداكن).
-  static const Color green = Color(0xFF1B6B50);
+  // ===== فاتح =====
+  static const Color lightBg = Color(0xFFF7F3EA);
+  static const Color lightSurface = Color(0xFFFFFFFF);
+  static const Color lightInk = Color(0xFF14231D);
+  static const Color lightTextVariant = Color(0xFF6C7771);
+  static const Color lightPrimary = Color(0xFF0E3B2E);
+  static const Color lightBrass = Color(0xFFB08D3C);
+  static const Color lightHairline = Color(0x1414231D); // 8% ink
+  static const Color lightHeroStart = Color(0xFF0E3B2E);
+  static const Color lightHeroEnd = Color(0xFF23705A);
+  static const Color lightHeroText = Color(0xFFF4EFE2);
+  static const Color lightMushafPaper = Color(0xFFFBF8F0);
 
-  /// الذهبي. ثابت في الوضعين حسب المواصفات.
+  // ===== داكن =====
+  static const Color darkBg = Color(0xFF0A1310);
+  static const Color darkSurface = Color(0xFF121D18);
+  static const Color darkInk = Color(0xFFECE7DA);
+  static const Color darkTextVariant = Color(0xFF8E9B93);
+  static const Color darkPrimary = Color(0xFF6FC3A0);
+  static const Color darkBrass = Color(0xFFC9A55A);
+  static const Color darkHairline = Color(0x17ECE7DA); // 9% ink
+  static const Color darkHeroStart = Color(0xFF0D3A2C);
+  static const Color darkHeroEnd = Color(0xFF176049);
+  static const Color darkHeroText = Color(0xFFF1ECDD);
+  static const Color darkMushafPaper = Color(0xFF0F1914);
+
+  // ===== وضع القراءة =====
+  static const Color readerBg = Color(0xFFF4EEDB);
+  static const Color readerInk = Color(0xFF2A2118);
+  static const Color readerSurface = Color(0xFFEDE5CC);
+  static const Color readerFrame = Color(0xFFC9A227);
+
+  // ===== مشتركة =====
   static const Color gold = Color(0xFFC9A227);
-
-  // فاتح
-  static const Color lightBackground = Color(0xFFFAF6EC);
-  static const Color lightCard = Color(0xFFFFFCF3);
-  static const Color lightCardHigh = Color(0xFFF2ECDC);
-  static const Color lightText = Color(0xFF1F2A25);
-  static const Color lightTextMuted = Color(0xFF5C6B63);
-  static const Color lightOutline = Color(0xFFE3DCC9);
-  static const Color lightInactive = Color(0xFF8A9490);
-
-  // داكن
-  static const Color darkBackground = Color(0xFF0F1A16);
-  static const Color darkCard = Color(0xFF18271F);
-  static const Color darkCardHigh = Color(0xFF1F3229);
-  static const Color darkText = Color(0xFFE8E4D8);
-  static const Color darkTextMuted = Color(0xFF9AA8A0);
-  static const Color darkOutline = Color(0xFF2A3A32);
-  static const Color darkInactive = Color(0xFF7C8A84);
-
-  // مشتركة
-  static const Color onGreen = Color(0xFFFFFFFF);
-  static const Color onGold = Color(0xFF2A2205);
-  static const Color mushafPaper = Color(0xFFF4EEDB);
   static const Color qiblaAligned = Color(0xFF2FA36B);
+  static const Color sunArcGold = Color(0xFFD6B05C);
+  static const Color sunDot = Color(0xFFE8C873);
+  static const Color errorLight = Color(0xFFB3261E);
+  static const Color errorDark = Color(0xFFF2B8B5);
 }

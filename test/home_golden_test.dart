@@ -10,6 +10,7 @@ import 'package:athkar_app/core/theme/app_theme.dart';
 import 'package:athkar_app/core/widgets/app_nav_bar.dart';
 import 'package:athkar_app/features/home/home_page.dart';
 import 'package:athkar_app/features/home/providers/home_providers.dart';
+import 'package:athkar_app/features/quran/providers/quran_providers.dart';
 import 'package:athkar_app/features/prayer/providers/prayer_providers.dart';
 import 'package:athkar_app/features/adhkar/domain/dhikr.dart';
 import 'package:athkar_app/features/adhkar/providers/adhkar_providers.dart';
@@ -58,7 +59,7 @@ final _overrides = [
     ),
   ),
   lastReadProvider.overrideWith(
-    (ref) => const LastRead(surahName: 'البقرة', page: 25),
+    (ref) => const QuranLastRead(surahName: 'البقرة', page: 25),
   ),
 ];
 
@@ -82,15 +83,18 @@ Widget _homeHarness(ThemeData theme) {
 void main() {
   setUpAll(_loadFonts);
 
-  for (final mode in <String>['light', 'dark']) {
+  for (final mode in <String>['light', 'dark', 'light360']) {
     testWidgets('home $mode', (tester) async {
-      tester.view.physicalSize = const Size(1179, 2556);
+      // 1179×2556 = تليفون عادي، و 1080×1920@3 = 360dp عرض (أصغر شاشة مدعومة).
+      tester.view.physicalSize = mode == 'light360'
+          ? const Size(1080, 1920)
+          : const Size(1179, 2556);
       tester.view.devicePixelRatio = 3.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
       await tester.pumpWidget(
-        _homeHarness(mode == 'light' ? AppTheme.light : AppTheme.dark),
+        _homeHarness(mode == 'dark' ? AppTheme.dark : AppTheme.light),
       );
       await tester.pumpAndSettle();
 
