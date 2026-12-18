@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/theme/app_spacing.dart';
 
 import '../../core/theme/app_palette.dart';
 import 'domain/memorization_models.dart';
@@ -22,7 +23,7 @@ class MemorizationReviewPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('المراجعة')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, AppLayout.contentBottomPadding(context)),
         children: <Widget>[
           Container(
             padding: const EdgeInsets.all(18),

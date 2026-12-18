@@ -51,13 +51,15 @@ class AppNavBar extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final tokens = Theme.of(context).extension<AppTokens>()!;
     final palette = Theme.of(context).extension<AppPalette>()!;
+    // الشريط العائم بيتزح فوق شريط تنقل النظام (رجوع/هوم).
+    final bottomInset = MediaQuery.viewPaddingOf(context).bottom;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
+      padding: EdgeInsets.fromLTRB(
         AppSpacing.sm,
         0,
         AppSpacing.sm,
-        AppSpacing.sm,
+        AppSpacing.sm + bottomInset,
       ),
       child: DecoratedBox(
         decoration: BoxDecoration(

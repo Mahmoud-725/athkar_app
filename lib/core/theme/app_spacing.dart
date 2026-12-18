@@ -1,3 +1,5 @@
+import 'package:material_ui/material_ui.dart';
+
 /// شبكة 4px، الحواف، وأهداف اللمس. كل الشاشات بتاخد من هنا بدل أرقام سايبة.
 abstract final class AppSpacing {
   static const double xxs = 4;
@@ -32,4 +34,24 @@ abstract final class AppStroke {
 
   /// إطار نحاسي رفيع لصفحة المصحف.
   static const double brassFrame = 1;
+}
+
+/// قياسات التخطيط المرتبطة بالشريط العائم والمساحات الآمنة.
+abstract final class AppLayout {
+  /// ارتفاع محتوى الشريط العائم (هدف لمس 48 + حشوة 8 فوق وتحت).
+  static const double navBarHeight = 64;
+
+  /// الهامش اللي الشريط بيطفو بيه عن حافة الشاشة.
+  static const double navBarMargin = 12;
+
+  /// المسافة اللي المحتوى لازم يسيبها تحت: الشريط العائم + inset النظام.
+  static double bottomInset(BuildContext context) =>
+      MediaQuery.viewPaddingOf(context).bottom;
+
+  static double navBarSpace(BuildContext context) =>
+      navBarHeight + navBarMargin + bottomInset(context);
+
+  /// حشوة أسفل السكرول عشان آخر عنصر يطلع فوق الشريط العائم بالكامل.
+  static double contentBottomPadding(BuildContext context) =>
+      navBarSpace(context) + AppSpacing.xl;
 }

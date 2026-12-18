@@ -26,15 +26,13 @@ class HeroPrayerCard extends ConsumerWidget {
     final dhuhr = day?.timeOf(PrayerSlot.dhuhr);
     final maghrib = day?.timeOf(PrayerSlot.maghrib);
 
-    // التقدم = (الآن − الظهر) ÷ (المغرب − الظهر)
-    double sunProgress = 0;
-    if (dhuhr != null && maghrib != null) {
-      final total = maghrib.difference(dhuhr).inSeconds;
-      if (total > 0) {
-        sunProgress =
-            (now.difference(dhuhr).inSeconds / total).clamp(0.0, 1.0).toDouble();
-      }
-    }
+    // نافذة القوس (دلوقتي الظهر → المغرب، وقابلة للتغيير من مكان واحد).
+    final window = sunArcWindowFor(dhuhr: dhuhr, maghrib: maghrib);
+    final sunProgress = SunArcPainter.progressFor(
+      now: now,
+      dhuhr: window.start,
+      maghrib: window.end,
+    );
 
     final heroInk = tokens.heroText;
     final mutedInk = heroInk.withValues(alpha: 0.75);

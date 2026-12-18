@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/theme/app_spacing.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_typography.dart';
@@ -59,7 +60,7 @@ class AdhkarPage extends ConsumerWidget {
                       );
                     }
                     return ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+                      padding: EdgeInsets.fromLTRB(16, 4, 16, AppLayout.contentBottomPadding(context)),
                       children: <Widget>[
                         _ProgressCard(
                           period: period,

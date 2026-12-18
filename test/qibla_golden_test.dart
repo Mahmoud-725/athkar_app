@@ -13,6 +13,8 @@ import 'package:athkar_app/features/qibla/qibla_page.dart';
 
 import 'test_fonts.dart';
 
+import 'fake_location.dart';
+
 class _FixedQibla extends QiblaController {
   _FixedQibla(this.fixed);
 
@@ -26,12 +28,8 @@ Widget _harness(ThemeData theme, QiblaState state) {
   return ProviderScope(
     overrides: [
       appLocationProvider.overrideWith(
-        (ref) async => const AppLocation(
-          latitude: 30.0444,
-          longitude: 31.2357,
-          isFallback: false,
-        ),
-      ),
+      () => FakeAppLocationNotifier(),
+    ),
       qiblaControllerProvider.overrideWith(() => _FixedQibla(state)),
     ],
     child: MaterialApp(

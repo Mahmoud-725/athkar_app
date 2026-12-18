@@ -1,7 +1,7 @@
 name: athkar_app
 description: "تطبيق أندرويد عربي للأذكار ومواعيد الصلاة وحفظ القرآن."
 publish_to: 'none'
-version: 1.0.0+2009
+version: 1.0.0+2011
 
 environment:
   sdk: ^3.14.3

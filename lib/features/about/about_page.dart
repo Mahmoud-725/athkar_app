@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/theme/app_spacing.dart';
 
 import '../../core/app_info.dart';
 import '../../core/providers/package_info_provider.dart';
@@ -21,7 +22,7 @@ class AboutPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('عن التطبيق')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, AppLayout.contentBottomPadding(context)),
         children: <Widget>[
           Container(
             padding: const EdgeInsets.all(18),

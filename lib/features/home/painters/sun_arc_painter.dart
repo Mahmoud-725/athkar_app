@@ -2,6 +2,35 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+/// النافذة الزمنية اللي القوس بيرسمها. دلوقتي الظهر → المغرب، وجاهزة
+/// لأي نافذة تانية (مثلًا من الصلاة اللي فاتت للجاية) من غير تغيير الرسام.
+class SunArcWindow {
+  const SunArcWindow({required this.start, required this.end});
+
+  final DateTime start;
+  final DateTime end;
+}
+
+/// النافذة الافتراضية للقوس: من الظهر للمغرب.
+///
+/// القرار المتعلق بتغييرها (مثلًا نافذة الصلاة الحالية) لسه عند محمود؛
+/// التغيير هنا بس، والرسام والكارت بياخدوا أي نافذة.
+SunArcWindow sunArcWindowFor({
+  required DateTime? dhuhr,
+  required DateTime? maghrib,
+}) {
+  final start = dhuhr;
+  final end = maghrib;
+  if (start == null || end == null || !end.isAfter(start)) {
+    final now = DateTime.now();
+    return SunArcWindow(
+      start: now,
+      end: now.add(const Duration(minutes: 1)),
+    );
+  }
+  return SunArcWindow(start: start, end: end);
+}
+
 /// قوس الشمس بين الظهر والمغرب.
 ///
 /// قوس منقّط، الجزء المنقضي منه خط ذهبي متصل، والشمس نقطة بهالة شفافة،
@@ -34,21 +63,38 @@ class SunArcPainter extends CustomPainter {
   /// عدد نقاط القوس.
   final int dotCount;
 
+  /// نسبة التقدم بين الظهر والمغرب: 0 عند الظهر، 1 عند المغرب.
+  ///
+  /// دي دالة نقية عشان تتختبر لوحدها (فيها الغلطة اللي حصلت قبل كده).
+  static double progressFor({
+    required DateTime now,
+    required DateTime dhuhr,
+    required DateTime maghrib,
+  }) {
+    final total = maghrib.difference(dhuhr).inSeconds;
+    if (total <= 0) return 0;
+    return (now.difference(dhuhr).inSeconds / total).clamp(0.0, 1.0).toDouble();
+  }
+
+  /// نقطة على القوس عند تقدم [t]: t = 0 عند **الظهر على اليمين**،
+  /// و t = 1 عند **المغرب على الشمال** (اتجاه القراءة العربي).
+  static Offset pointOnArc(double t, Size size) {
+    final baseline = size.height - 1;
+    final rx = (size.width / 2) - 4;
+    final ry = size.height - 12;
+    final angle = math.pi * t.clamp(0.0, 1.0);
+    return Offset(
+      size.width / 2 + rx * math.cos(angle),
+      baseline - ry * math.sin(angle),
+    );
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
     final clamped = progress.clamp(0.0, 1.0);
     final baseline = size.height - 1;
-    final rx = (size.width / 2) - 4;
-    final ry = size.height - 12;
 
-    // t = 0 عند الظهر (يمين الشاشة) و t = 1 عند المغرب (شمالها).
-    Offset pointAt(double t) {
-      final angle = math.pi * (1 - t);
-      return Offset(
-        size.width / 2 + rx * math.cos(angle),
-        baseline - ry * math.sin(angle),
-      );
-    }
+    Offset pointAt(double t) => pointOnArc(t, size);
 
     // القوس المنقّط كله الأول.
     final dotPaint = Paint()

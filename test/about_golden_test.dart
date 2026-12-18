@@ -12,17 +12,14 @@ import 'package:athkar_app/features/prayer/providers/prayer_providers.dart';
 
 import 'test_fonts.dart';
 
+import 'fake_location.dart';
+
 Widget _harness(ThemeData theme, Widget home) {
   return ProviderScope(
     overrides: [
       appLocationProvider.overrideWith(
-        (ref) async => const AppLocation(
-          latitude: 30.0444,
-          longitude: 31.2357,
-          isFallback: true,
-          label: 'القاهرة',
-        ),
-      ),
+      () => FakeAppLocationNotifier(label: 'القاهرة', fallback: true),
+    ),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,

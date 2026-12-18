@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.hardware.GeomagneticField
+import android.location.Geocoder
+import java.util.Locale
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
@@ -19,6 +21,7 @@ class MainActivity : FlutterActivity() {
     private val channelName = "athkar/geomagnetic"
     private val systemChannelName = "athkar/system"
     private val audioChannelName = "athkar/audio"
+    private val locationChannelName = "athkar/location"
 
     private var player: MediaPlayer? = null
     private var pendingPick: MethodChannel.Result? = null
@@ -135,6 +138,54 @@ class MainActivity : FlutterActivity() {
                                 result.error("no_uri", e.message, null)
                             }
                         }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, locationChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "reverseGeocode" -> {
+                        val lat = call.argument<Double>("latitude")
+                        val lon = call.argument<Double>("longitude")
+                        if (lat == null || lon == null) {
+                            result.error("bad_args", "latitude/longitude required", null)
+                            return@setMethodCallHandler
+                        }
+                        // Geocoder الأصلي محتاج نت وممكن يبطأ، فبننفذه على خيط تاني.
+                        Thread {
+                            try {
+                                @Suppress("DEPRECATION")
+                                val addresses = Geocoder(this, Locale("ar"))
+                                    .getFromLocation(lat, lon, 1)
+                                val address = addresses?.firstOrNull()
+                                if (address == null) {
+                                    runOnUiThread { result.success(null) }
+                                } else {
+                                    val label = listOfNotNull(
+                                        address.locality?.takeIf { it.isNotBlank() },
+                                        address.subAdminArea?.takeIf { it.isNotBlank() },
+                                        address.adminArea?.takeIf { it.isNotBlank() },
+                                    ).firstOrNull()
+                                    runOnUiThread {
+                                        result.success(
+                                            mapOf(
+                                                "label" to label,
+                                                "locality" to address.locality,
+                                                "subAdminArea" to address.subAdminArea,
+                                                "adminArea" to address.adminArea,
+                                                "country" to address.countryName,
+                                            ),
+                                        )
+                                    }
+                                }
+                            } catch (e: Exception) {
+                                runOnUiThread {
+                                    result.error("geocode_failed", e.message, null)
+                                }
+                            }
+                        }.start()
                     }
                     else -> result.notImplemented()
                 }

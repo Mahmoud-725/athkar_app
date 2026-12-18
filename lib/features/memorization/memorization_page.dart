@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:go_router/go_router.dart';
+import '../../core/theme/app_spacing.dart';
 
 import '../../core/providers/clock_providers.dart';
 import '../../core/theme/app_palette.dart';
@@ -26,7 +27,7 @@ class MemorizationPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('حفظي')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, AppLayout.contentBottomPadding(context)),
         children: <Widget>[
           _PlanCard(state: state, palette: palette),
           const SizedBox(height: 12),

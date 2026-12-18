@@ -29,88 +29,202 @@ class HomePage extends ConsumerWidget {
     final now = ref.watch(clockProvider).value ?? DateTime.now();
     final location = ref.watch(appLocationProvider).value;
     final lastRead = ref.watch(lastReadProvider);
+    // الخلفية بتمتد تحت شريط الحالة، والهيدر الثابت هو اللي بياخد الـ inset.
+    final topInset = MediaQuery.viewPaddingOf(context).top;
 
     // أذكار الصباح من الفجر للظهر، وبعدها المساء.
     final isMorning = now.hour >= 4 && now.hour < 12;
     final period = isMorning ? AdhkarPeriod.morning : AdhkarPeriod.evening;
     final progress = ref.watch(adhkarProgressProvider(period));
 
-    return ListView(
-      padding: const EdgeInsets.only(top: AppSpacing.xs, bottom: AppSpacing.xl),
-      children: <Widget>[
-        // سطر علوي صغير: التاريخ الهجري يمين والمدينة يسار.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            0,
-            AppSpacing.xs,
-            0,
-          ),
-          child: Row(
-            children: <Widget>[
-              Flexible(
-                child: Text(
-                  DateText.hijri(now),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.labelMedium?.copyWith(
-                    color: scheme.onSurfaceVariant,
+    // لو مفيش موقع خالص، بنعرض سطر تلميح جوّه الهيدر نفسه.
+    final showFallbackHint = location?.source == LocationSource.fallback;
+
+    return CustomScrollView(
+      slivers: <Widget>[
+        // الهيدر ثابت فوق السكرول: بياخد paddingTop من viewPadding دايمًا،
+        // والمحتوى بيعدي تحته بدل ما نصه يغرق تحت شريط الحالة.
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _HomeHeaderDelegate(
+            topInset: topInset,
+            height:
+                topInset +
+                _HomeHeaderDelegate.rowHeight +
+                (showFallbackHint ? _HomeHeaderDelegate.hintHeight : 0),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                SizedBox(
+                  height: _HomeHeaderDelegate.rowHeight,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.lg,
+                      0,
+                      AppSpacing.xs,
+                      0,
+                    ),
+                    child: Row(
+                      children: <Widget>[
+                        Flexible(
+                          child: Text(
+                            DateText.hijri(now),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        Icon(
+                          location?.isFallback ?? true
+                              ? Icons.location_off_outlined
+                              : Icons.location_on_outlined,
+                          size: 14,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: AppSpacing.xxs),
+                        Text(
+                          location?.label ?? 'القاهرة',
+                          style: text.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'الإعدادات',
+                          onPressed: () => context.push('/home/settings'),
+                          icon: const Icon(Icons.settings_outlined, size: 20),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const Spacer(),
-              Icon(
-                location?.isFallback ?? true
-                    ? Icons.location_off_outlined
-                    : Icons.location_on_outlined,
-                size: 14,
-                color: scheme.onSurfaceVariant,
-              ),
-              const SizedBox(width: AppSpacing.xxs),
-              Text(
-                location?.label ?? 'القاهرة',
-                style: text.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              IconButton(
-                tooltip: 'الإعدادات',
-                onPressed: () => context.push('/home/settings'),
-                icon: const Icon(Icons.settings_outlined, size: 20),
-              ),
-            ],
+                if (showFallbackHint)
+                  SizedBox(
+                    height: _HomeHeaderDelegate.hintHeight,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: InkWell(
+                          onTap: () => context.push('/home/settings'),
+                          borderRadius: BorderRadius.circular(AppRadius.iconBox),
+                          child: Text(
+                            'المواقيت على القاهرة. اضغط لتحديد موقعك',
+                            style: text.labelSmall?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-        const SizedBox(height: AppSpacing.xs),
-        const HeroPrayerCard(),
-        const SizedBox(height: AppSpacing.lg),
-        const PrayerStrip(),
-        const SizedBox(height: AppSpacing.lg),
-        _LiftedList(
-          children: <Widget>[
-            _ListRow(
-              icon: isMorning ? Icons.wb_sunny_outlined : Icons.nightlight_outlined,
-              title: isMorning ? 'أذكار الصباح' : 'أذكار المساء',
-              subtitle: '${progress.done} من ${progress.total}',
-              onTap: onOpenAdhkar ?? () {},
-            ),
-            const _Hairline(),
-            _ListRow(
-              icon: Icons.menu_book_outlined,
-              title: lastRead == null ? 'ابدأ القراءة' : 'تابع القراءة',
-              subtitle: lastRead == null
-                  ? 'لسه ما بدأتش'
-                  : 'سورة ${lastRead.surahName} — صفحة ${lastRead.page}',
-              trailing: lastRead == null
-                  ? null
-                  : _ThinProgress(value: lastRead.fraction),
-              onTap: onOpenQuran ?? () {},
-            ),
-          ],
+        SliverPadding(
+          padding: EdgeInsets.only(
+            bottom: AppLayout.contentBottomPadding(context),
+          ),
+          sliver: SliverList(
+            delegate: SliverChildListDelegate(<Widget>[
+              const SizedBox(height: AppSpacing.xs),
+              const HeroPrayerCard(),
+              const SizedBox(height: AppSpacing.lg),
+              const PrayerStrip(),
+              const SizedBox(height: AppSpacing.lg),
+              _LiftedList(
+                children: <Widget>[
+                  _ListRow(
+                    icon: isMorning
+                        ? Icons.wb_sunny_outlined
+                        : Icons.nightlight_outlined,
+                    title: isMorning ? 'أذكار الصباح' : 'أذكار المساء',
+                    subtitle: '${progress.done} من ${progress.total}',
+                    onTap: onOpenAdhkar ?? () {},
+                  ),
+                  const _Hairline(),
+                  _ListRow(
+                    icon: Icons.menu_book_outlined,
+                    title: lastRead == null ? 'ابدأ القراءة' : 'تابع القراءة',
+                    subtitle: lastRead == null
+                        ? 'لسه ما بدأتش'
+                        : 'سورة ${lastRead.surahName} — صفحة ${lastRead.page}',
+                    trailing: lastRead == null
+                        ? null
+                        : _ThinProgress(value: lastRead.fraction),
+                    onTap: onOpenQuran ?? () {},
+                  ),
+                ],
+              ),
+            ]),
+          ),
         ),
       ],
     );
   }
+
+}
+
+/// هيدر ثابت (pinned) للرئيسية: ارتفاعه = inset النظام + سطر التاريخ/المدينة
+/// (+ سطر التلميح لما مفيش موقع). بيلوّن خلفيته بلون الصفحة عشان المحتوى
+/// يعدي تحته من غير ما يبان.
+class _HomeHeaderDelegate extends SliverPersistentHeaderDelegate {
+  _HomeHeaderDelegate({
+    required this.topInset,
+    required this.height,
+    required this.child,
+  });
+
+  /// سطر التاريخ والمدينة (IconButton جواه، فالسطر 48).
+  static const double rowHeight = 48;
+
+  /// سطر التلميح «المواقيت على القاهرة».
+  static const double hintHeight = 24;
+
+  final double topInset;
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) {
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Container(
+        height: height,
+        decoration: BoxDecoration(
+          // خط رفيع بس لما المحتوى يعدي تحت الهيدر، عشان يفصل بينهم.
+          border: overlaps
+              ? Border(
+                  bottom: BorderSide(color: scheme.outlineVariant, width: 0.6),
+                )
+              : null,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            SizedBox(height: topInset),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  bool shouldRebuild(covariant _HomeHeaderDelegate old) =>
+      old.height != height || old.topInset != topInset || old.child != child;
 }
 
 /// قائمة واحدة مرفوعة: سطح + ظل، حواف 20، وفواصل hairline.

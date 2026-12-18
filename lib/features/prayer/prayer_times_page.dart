@@ -2,6 +2,7 @@ import 'package:adhan/adhan.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import '../../core/theme/app_spacing.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/utils/date_text.dart';
@@ -40,7 +41,7 @@ class PrayerTimesPage extends ConsumerWidget {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        padding: EdgeInsets.fromLTRB(16, 8, 16, AppLayout.contentBottomPadding(context)),
         children: <Widget>[
           _DateHeader(day: day, location: location, palette: palette),
           const SizedBox(height: 12),
@@ -362,7 +363,7 @@ class _CalculationSheet extends ConsumerWidget {
       builder: (context, controller) {
         return ListView(
           controller: controller,
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          padding: EdgeInsets.fromLTRB(16, 0, 16, AppLayout.contentBottomPadding(context)),
           children: <Widget>[
             Text('إعدادات الحساب', style: text.titleMedium),
             const SizedBox(height: 12),

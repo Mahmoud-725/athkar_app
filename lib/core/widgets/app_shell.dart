@@ -12,14 +12,25 @@ class AppShell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // الشريط عائم فوق المحتوى، والخلفية بتمتد تحته وفوق شريط النظام.
+    // كل شاشة بتضيف AppLayout.contentBottomPadding على السكرول بتاعها.
     return Scaffold(
-      body: navigationShell,
-      bottomNavigationBar: AppNavBar(
-        currentIndex: navigationShell.currentIndex,
-        onTap: (index) => navigationShell.goBranch(
-          index,
-          initialLocation: index == navigationShell.currentIndex,
-        ),
+      body: Stack(
+        children: <Widget>[
+          navigationShell,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: AppNavBar(
+              currentIndex: navigationShell.currentIndex,
+              onTap: (index) => navigationShell.goBranch(
+                index,
+                initialLocation: index == navigationShell.currentIndex,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -11,6 +11,8 @@ import 'package:athkar_app/features/prayer/providers/prayer_providers.dart';
 
 import 'test_fonts.dart';
 
+import 'fake_location.dart';
+
 /// وقت ثابت: الخميس 17 ديسمبر 2026، 3:30 العصر بتوقيت القاهرة.
 final DateTime _fixedNow = DateTime(2026, 12, 17, 15, 30);
 
@@ -18,12 +20,8 @@ final _overrides = [
   clockProvider.overrideWith((ref) => Stream<DateTime>.value(_fixedNow)),
   todayProvider.overrideWith((ref) => Stream<DateTime>.value(DateTime(_fixedNow.year, _fixedNow.month, _fixedNow.day))),
   appLocationProvider.overrideWith(
-    (ref) async => const AppLocation(
-      latitude: 30.0444,
-      longitude: 31.2357,
-      isFallback: false,
+      () => FakeAppLocationNotifier(),
     ),
-  ),
 ];
 
 Widget _harness(ThemeData theme) {

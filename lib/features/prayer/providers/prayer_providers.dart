@@ -1,62 +1,12 @@
 import 'package:adhan/adhan.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:geolocator/geolocator.dart';
-
 import '../../../core/providers/clock_providers.dart';
 import '../domain/prayer_models.dart';
+import 'location_providers.dart';
 
 export '../../../core/providers/clock_providers.dart';
-
-/// مكان الحساب. لو الجهاز مش مدّي موقع (أو الإذن مرفوض) بنرجع للقاهرة،
-/// والتطبيق بيفضل شغال ويعرض المواقيت مع تنبيه إن الموقع تقديري.
-class AppLocation {
-  const AppLocation({
-    required this.latitude,
-    required this.longitude,
-    required this.isFallback,
-    this.label,
-  });
-
-  final double latitude;
-  final double longitude;
-  final bool isFallback;
-  final String? label;
-
-  static const AppLocation cairoFallback = AppLocation(
-    latitude: 30.0444,
-    longitude: 31.2357,
-    isFallback: true,
-    label: 'القاهرة',
-  );
-}
-
-final appLocationProvider = FutureProvider<AppLocation>((ref) async {
-  try {
-    if (await Geolocator.isLocationServiceEnabled()) {
-      var permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-      if (permission == LocationPermission.always ||
-          permission == LocationPermission.whileInUse) {
-        final position = await Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.medium,
-            timeLimit: Duration(seconds: 15),
-          ),
-        );
-        return AppLocation(
-          latitude: position.latitude,
-          longitude: position.longitude,
-          isFallback: false,
-        );
-      }
-    }
-  } catch (_) {
-    // أي فشل في الموقع مايوقفش التطبيق.
-  }
-  return AppLocation.cairoFallback;
-});
+export '../domain/location_models.dart';
+export 'location_providers.dart';
 
 /// إعدادات الحساب (الطريقة والمذهب). التعديل اليدوي بييجي مع شاشة الصلاة.
 class CalculationSettingsNotifier extends Notifier<CalculationSettings> {
@@ -111,13 +61,14 @@ final prayerDayProvider = Provider<PrayerDay?>((ref) {
     parameters,
   );
 
+  // adhan بيرجع أوقات UTC؛ بنحوّلها لتوقيت المكان المختار (أو الجهاز).
   final raw = <PrayerSlot, DateTime>{
-    PrayerSlot.fajr: times.fajr.toLocal(),
-    PrayerSlot.sunrise: times.sunrise.toLocal(),
-    PrayerSlot.dhuhr: times.dhuhr.toLocal(),
-    PrayerSlot.asr: times.asr.toLocal(),
-    PrayerSlot.maghrib: times.maghrib.toLocal(),
-    PrayerSlot.isha: times.isha.toLocal(),
+    PrayerSlot.fajr: location.toLocalTime(times.fajr),
+    PrayerSlot.sunrise: location.toLocalTime(times.sunrise),
+    PrayerSlot.dhuhr: location.toLocalTime(times.dhuhr),
+    PrayerSlot.asr: location.toLocalTime(times.asr),
+    PrayerSlot.maghrib: location.toLocalTime(times.maghrib),
+    PrayerSlot.isha: location.toLocalTime(times.isha),
   };
 
   // التعديل اليدوي بيتطبق على المواقيت المحسوبة، وبيفضل ترتيب اليوم زي ما هو.
