@@ -156,6 +156,14 @@ abstract final class AppTheme {
       onSurface: scheme.onSurface,
       muted: scheme.onSurfaceVariant,
     );
+    // الأزرار الممتلئة: أخضر الهوية الغامق مع نص فاتح في الوضعين. في الداكن
+    // مابنستعملش scheme.primary (الأخضر النعناعي) لأنه لون تمييز مش خلفية.
+    final filledBg = brightness == Brightness.dark
+        ? const Color(0xFF17513C)
+        : scheme.primary;
+    final filledFg = brightness == Brightness.dark
+        ? const Color(0xFFF4EFE2)
+        : scheme.onPrimary;
 
     return ThemeData(
       useMaterial3: true,
@@ -220,8 +228,8 @@ abstract final class AppTheme {
 
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: scheme.primary,
-          foregroundColor: scheme.onPrimary,
+          backgroundColor: filledBg,
+          foregroundColor: filledFg,
           minimumSize: const Size(64, AppSpacing.minTouch),
           textStyle: text.labelLarge,
           shape: RoundedRectangleBorder(

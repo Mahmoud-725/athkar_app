@@ -1,7 +1,7 @@
 name: athkar_app
 description: "تطبيق أندرويد عربي للأذكار ومواعيد الصلاة وحفظ القرآن."
 publish_to: 'none'
-version: 1.0.0+2011
+version: 1.1.0+4013
 
 environment:
   sdk: ^3.14.3
@@ -55,6 +55,8 @@ flutter:
   assets:
     - assets/data/
     - assets/adhkar/
+    - assets/patterns/
+    - assets/quran/
 
   fonts:
     - family: Amiri

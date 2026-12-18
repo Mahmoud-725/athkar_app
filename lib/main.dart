@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
+import 'core/theme/theme_mode_provider.dart';
 
 void main() {
   runApp(const ProviderScope(child: AthkarApp()));
@@ -20,7 +21,8 @@ class AthkarApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      // الاختيار محفوظ وبيتبدل من الإعدادات أو زرار الهيدر.
+      themeMode: ref.watch(themeModeProvider),
       locale: const Locale('ar'),
       supportedLocales: const <Locale>[Locale('ar')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

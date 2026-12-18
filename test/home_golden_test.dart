@@ -13,12 +13,23 @@ import 'package:athkar_app/features/quran/providers/quran_providers.dart';
 import 'package:athkar_app/features/prayer/providers/prayer_providers.dart';
 import 'package:athkar_app/features/adhkar/domain/dhikr.dart';
 import 'package:athkar_app/features/adhkar/providers/adhkar_providers.dart';
-import 'test_fonts.dart';
+import 'package:athkar_app/features/memorization/domain/quran_index.dart';
+import 'package:athkar_app/features/memorization/providers/plan_providers.dart';
 
+import 'demo_plan.dart';
 import 'fake_location.dart';
+import 'test_fonts.dart';
 
 /// وقت ثابت للاختبار: الخميس 17 ديسمبر 2026، 3:30 العصر بتوقيت القاهرة.
 final DateTime _fixedNow = DateTime(2026, 12, 17, 15, 30);
+
+QuranIndex? _index;
+
+/// assets النقش اللي لازم تتحمّل قبل الرندر.
+const List<String> _patternAssets = <String>[
+  'assets/patterns/islamic_star_tile_light.png',
+  'assets/patterns/islamic_star_tile_dark.png',
+];
 
 /// مستطيلات شفافة فوق ومن تحت عشان تبيّن مناطق شريط الحالة وشريط النظام.
 class _InsetOverlay extends StatelessWidget {
@@ -100,6 +111,11 @@ Widget _homeHarness(
       lastReadProvider.overrideWith(
         (ref) => const QuranLastRead(surahName: 'البقرة', page: 25),
       ),
+      planProvider.overrideWith(
+        () => FixedPlanNotifier(
+          demoActiveState(_index!, today: '2026-12-17'),
+        ),
+      ),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -160,6 +176,7 @@ void main() {
     );
     addTearDown(tester.view.reset);
 
+    _index = await QuranIndex.load();
     await tester.pumpWidget(
       _homeHarness(
         theme,
@@ -168,6 +185,15 @@ void main() {
         fallback: fallback,
       ),
     );
+    await tester.pumpAndSettle();
+
+    // صور النقش بتتحمّل async؛ لازم نستناها قبل الرندر وإلا الخلفية تطلع سادة.
+    await tester.runAsync(() async {
+      final ctx = tester.element(find.byType(MaterialApp));
+      for (final asset in _patternAssets) {
+        await precacheImage(ExactAssetImage(asset, scale: 3), ctx);
+      }
+    });
     await tester.pumpAndSettle();
 
     if (scrollToBottom) {

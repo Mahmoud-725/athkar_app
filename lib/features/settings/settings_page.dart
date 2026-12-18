@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/theme_mode_provider.dart';
 import '../prayer/providers/prayer_providers.dart';
 
 /// إعدادات عامة: حالة الموقع وإعادة طلب الإذن، ورابط شاشة «عن التطبيق».
@@ -20,6 +21,8 @@ class SettingsPage extends ConsumerWidget {
       body: ListView(
         padding: EdgeInsets.fromLTRB(16, 8, 16, AppLayout.contentBottomPadding(context)),
         children: <Widget>[
+          const _AppearanceCard(),
+          const SizedBox(height: 12),
           const _LocationCard(),
           const SizedBox(height: 12),
           Material(
@@ -284,6 +287,96 @@ class _CityPickerSheetState extends ConsumerState<_CityPickerSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+
+/// كارت المظهر: فاتح / داكن / تلقائي، والاختيار محفوظ.
+class _AppearanceCard extends ConsumerWidget {
+  const _AppearanceCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final text = Theme.of(context).textTheme;
+    final mode = ref.watch(themeModeProvider);
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                mode == ThemeMode.dark
+                    ? Icons.dark_mode_outlined
+                    : Icons.light_mode_outlined,
+                color: palette.gold,
+                size: 20,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Text('المظهر', style: text.titleSmall),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            children: <Widget>[
+              _modeChip(
+                context,
+                ref,
+                mode: ThemeMode.light,
+                current: mode,
+                label: 'فاتح',
+              ),
+              _modeChip(
+                context,
+                ref,
+                mode: ThemeMode.dark,
+                current: mode,
+                label: 'داكن',
+              ),
+              _modeChip(
+                context,
+                ref,
+                mode: ThemeMode.system,
+                current: mode,
+                label: 'تلقائي',
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            mode == ThemeMode.system
+                ? 'تلقائي بيتبع وضع النظام.'
+                : 'الاختيار محفوظ وبيفضل بعد ما تقفل التطبيق.',
+            style: text.bodySmall?.copyWith(color: palette.textMuted),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _modeChip(
+    BuildContext context,
+    WidgetRef ref, {
+    required ThemeMode mode,
+    required ThemeMode current,
+    required String label,
+  }) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: current == mode,
+      showCheckmark: false,
+      onSelected: (_) => ref.read(themeModeProvider.notifier).setMode(mode),
     );
   }
 }

@@ -44,9 +44,15 @@ abstract final class AppLayout {
   /// الهامش اللي الشريط بيطفو بيه عن حافة الشاشة.
   static const double navBarMargin = 12;
 
-  /// المسافة اللي المحتوى لازم يسيبها تحت: الشريط العائم + inset النظام.
-  static double bottomInset(BuildContext context) =>
-      MediaQuery.viewPaddingOf(context).bottom;
+  /// inset النظام الحقيقي (شريط الرجوع/الهوم).
+  ///
+  /// بناخده من الـ View مباشرة مش من MediaQuery، لأن Scaffold بيصفّر
+  /// padding.bottom جوه الـ body، فالشاشات كانت بتحسب مسافة أقل من الشريط
+  /// العائم الحقيقي وزر آخر الصفحة كان بيتخبى تحته.
+  static double bottomInset(BuildContext context) {
+    final view = View.of(context);
+    return view.viewPadding.bottom / view.devicePixelRatio;
+  }
 
   static double navBarSpace(BuildContext context) =>
       navBarHeight + navBarMargin + bottomInset(context);

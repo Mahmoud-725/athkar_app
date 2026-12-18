@@ -7,8 +7,9 @@ import '../domain/dhikr.dart';
 /// تحميل الأذكار من `assets/adhkar/adhkar.json`.
 ///
 /// الملف مصدره حصن المسلم بترخيص MIT (التفاصيل في docs/ADHKAR_SOURCE.md).
-/// أي ذكر ناقص نص أو تكرار أو مرجع بيتشال، وعدد اللي اتشال بيتحسب في
-/// [AdhkarCollection.skipped].
+/// أي ذكر ناقص نص أو تكرار بيتشال، وعدد اللي اتشال بيتحسب في
+/// [AdhkarCollection.skipped]. المرجع اختياري (الذكور اللي جاية من رفيق
+/// مالهاش مرجع)، والفضل اختياري كمان.
 class AdhkarRepository {
   const AdhkarRepository({this.assetPath = 'assets/adhkar/adhkar.json'});
 
@@ -41,10 +42,7 @@ class AdhkarRepository {
             .replaceAll('\n', ' ')
             .trim();
         final count = item['count'];
-        if (text.isEmpty ||
-            reference.isEmpty ||
-            count is! int ||
-            count <= 0) {
+        if (text.isEmpty || count is! int || count <= 0) {
           skipped++;
           continue;
         }
@@ -54,6 +52,7 @@ class AdhkarRepository {
             text: text,
             repeat: count,
             reference: reference,
+            fadl: (item['fadl'] as String? ?? '').replaceAll('\r\n', ' ').trim(),
             chapter: item['chapter'] as String?,
           ),
         );

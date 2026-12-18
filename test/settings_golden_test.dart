@@ -67,4 +67,13 @@ void main() {
   testWidgets('settings with cairo fallback', (tester) async {
     await render(tester, name: 'settings_light_fallback', fallback: true);
   });
+
+  testWidgets('settings dark', (tester) async {
+    await render(
+      tester,
+      name: 'settings_dark',
+      fallback: false,
+      theme: AppTheme.dark,
+    );
+  });
 }

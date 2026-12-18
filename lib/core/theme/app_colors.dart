@@ -9,7 +9,9 @@ abstract final class AppColors {
   static const Color lightBg = Color(0xFFF7F3EA);
   static const Color lightSurface = Color(0xFFFFFFFF);
   static const Color lightInk = Color(0xFF14231D);
-  static const Color lightTextVariant = Color(0xFF6C7771);
+  // كان #6C7771 وده كان 4.20:1 على الخلفية الفاتحة (تحت 4.5) و4.02:1
+  // فوق خط النقش. غامقناه لـ 5.08:1 على الخلفية و4.86:1 فوق النقش.
+  static const Color lightTextVariant = Color(0xFF5F6A64);
   static const Color lightPrimary = Color(0xFF0E3B2E);
   static const Color lightBrass = Color(0xFFB08D3C);
   static const Color lightHairline = Color(0x1414231D); // 8% ink

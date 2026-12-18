@@ -1,0 +1,283 @@
+{
+ "cases": [
+  {
+   "name": "A30_fatiha_q1",
+   "input": {
+    "nv0": 0,
+    "days": 30,
+    "unit": "q1"
+   },
+   "total": 30,
+   "nv0": 0,
+   "nv1": 492,
+   "first": "الفاتحة ١ – ٧، البقرة ١ – ٢٥",
+   "firstPages": "صفحة ١، صفحة ٢ – ٥",
+   "last": "آل عمران ١٨٦ – ٢٠٠",
+   "lastPages": "صفحة ٧٤ – ٧٦",
+   "range": [
+    0,
+    492
+   ],
+   "readStart": 0,
+   "readEnd": 492
+  },
+  {
+   "name": "A30_fatiha_q8",
+   "input": {
+    "nv0": 0,
+    "days": 30,
+    "unit": "q8"
+   },
+   "total": 30,
+   "nv0": 0,
+   "nv1": 492,
+   "first": "الفاتحة ١ – ٧، البقرة ١ – ٢٥",
+   "firstPages": "صفحة ١، صفحة ٢ – ٥",
+   "last": "آل عمران ١٨٦ – ٢٠٠",
+   "lastPages": "صفحة ٧٤ – ٧٦",
+   "range": [
+    0,
+    492
+   ],
+   "readStart": 0,
+   "readEnd": 492
+  },
+  {
+   "name": "A30_fatiha_pg",
+   "input": {
+    "nv0": 0,
+    "days": 30,
+    "unit": "pg"
+   },
+   "total": 30,
+   "nv0": 0,
+   "nv1": 492,
+   "first": "الفاتحة ١ – ٧، البقرة ١ – ٢٥",
+   "firstPages": "صفحة ١، صفحة ٢ – ٥",
+   "last": "آل عمران ١٨٦ – ٢٠٠",
+   "lastPages": "صفحة ٧٤ – ٧٦",
+   "range": [
+    0,
+    492
+   ],
+   "readStart": 0,
+   "readEnd": 492
+  },
+  {
+   "name": "A30_baqara_q1",
+   "input": {
+    "nv0": 7,
+    "days": 30,
+    "unit": "q1"
+   },
+   "total": 30,
+   "nv0": 7,
+   "nv1": 492,
+   "first": "البقرة ١ – ٢٥",
+   "firstPages": "صفحة ٢ – ٥",
+   "last": "آل عمران ١٨٦ – ٢٠٠",
+   "lastPages": "صفحة ٧٤ – ٧٦",
+   "range": [
+    7,
+    492
+   ],
+   "readStart": 7,
+   "readEnd": 492
+  },
+  {
+   "name": "A60_fatiha_q1",
+   "input": {
+    "nv0": 0,
+    "days": 60,
+    "unit": "q1"
+   },
+   "total": 60,
+   "nv0": 0,
+   "nv1": 983,
+   "first": "الفاتحة ١ – ٧، البقرة ١ – ٢٥",
+   "firstPages": "صفحة ١، صفحة ٢ – ٥",
+   "last": "الأعراف ١ – ٣٠",
+   "lastPages": "صفحة ١٥١ – ١٥٣",
+   "range": [
+    0,
+    983
+   ],
+   "readStart": 0,
+   "readEnd": 983
+  },
+  {
+   "name": "D30_from_492",
+   "input": {
+    "nv0": 492,
+    "days": 30,
+    "dir": "desc",
+    "unit": "q1"
+   },
+   "total": 21,
+   "nv0": 0,
+   "nv1": 492,
+   "first": "آل عمران ٢٠٠",
+   "firstPages": "صفحة ٧٦",
+   "last": "البقرة ٢٨٣ – ٢٨٦، الفاتحة ١ – ٧",
+   "lastPages": "صفحة ٤٩، صفحة ١",
+   "range": [
+    0,
+    492
+   ],
+   "readStart": 492,
+   "readEnd": 6
+  },
+  {
+   "name": "D7_from_nas",
+   "input": {
+    "nv0": 6235,
+    "days": 7,
+    "dir": "desc",
+    "unit": "q1"
+   },
+   "total": 7,
+   "nv0": 5475,
+   "nv1": 6235,
+   "first": "الناس ٦",
+   "firstPages": "صفحة ٦٠٤",
+   "last": "المزمل ١ – ١٩",
+   "lastPages": "صفحة ٥٧٤",
+   "range": [
+    5475,
+    6235
+   ],
+   "readStart": 6235,
+   "readEnd": 5493
+  },
+  {
+   "name": "CST_b2_1_6_d3",
+   "input": {
+    "unit": "cst",
+    "nv0": 7,
+    "nv1": 12,
+    "days": 3
+   },
+   "total": 3,
+   "nv0": 7,
+   "nv1": 12,
+   "first": "البقرة ١ – ٢",
+   "firstPages": "صفحة ٢",
+   "last": "البقرة ٥ – ٦",
+   "lastPages": "صفحة ٢ – ٣",
+   "range": [
+    7,
+    12
+   ],
+   "readStart": 7,
+   "readEnd": 12
+  },
+  {
+   "name": "CST_fatiha_b2_141_d30",
+   "input": {
+    "unit": "cst",
+    "nv0": 0,
+    "nv1": 147,
+    "days": 30
+   },
+   "total": 30,
+   "nv0": 0,
+   "nv1": 147,
+   "first": "الفاتحة ١ – ٤",
+   "firstPages": "صفحة ١",
+   "last": "البقرة ١١٠ – ١٤١",
+   "lastPages": "صفحة ١٧ – ٢١",
+   "range": [
+    0,
+    147
+   ],
+   "readStart": 0,
+   "readEnd": 147
+  },
+  {
+   "name": "A30_shamerli",
+   "input": {
+    "nv0": 0,
+    "days": 30,
+    "unit": "q1",
+    "mush": "s"
+   },
+   "total": 30,
+   "nv0": 0,
+   "nv1": 492,
+   "first": "الفاتحة ١ – ٧، البقرة ١ – ٢٥",
+   "firstPages": "صفحة ٢، صفحة ٣ – ٦",
+   "last": "آل عمران ١٨٦ – ٢٠٠",
+   "lastPages": "صفحة ٦٢ – ٦٤",
+   "range": [
+    0,
+    492
+   ],
+   "readStart": 0,
+   "readEnd": 492
+  },
+  {
+   "name": "PG_page50_d30",
+   "input": {
+    "nv0": 293,
+    "days": 30,
+    "unit": "pg"
+   },
+   "total": 30,
+   "nv0": 293,
+   "nv1": 764,
+   "first": "آل عمران ١ – ١٤",
+   "firstPages": "صفحة ٥٠ – ٥١",
+   "last": "المائدة ٨٢ – ٩٦",
+   "lastPages": "صفحة ١٢١ – ١٢٤",
+   "range": [
+    293,
+    764
+   ],
+   "readStart": 293,
+   "readEnd": 764
+  },
+  {
+   "name": "PG_shamerli_100_d20",
+   "input": {
+    "nv0": 751,
+    "days": 20,
+    "unit": "pg",
+    "mush": "s"
+   },
+   "total": 20,
+   "nv0": 751,
+   "nv1": 1141,
+   "first": "المائدة ٨٣ – ٩٦",
+   "firstPages": "صفحة ١٠٠ – ١٠١",
+   "last": "الأعراف ١٧١ – ١٨٨",
+   "lastPages": "صفحة ١٤١ – ١٤٣",
+   "range": [
+    751,
+    1141
+   ],
+   "readStart": 751,
+   "readEnd": 1141
+  }
+ ],
+ "post": {
+  "idx": 3,
+  "done": 2,
+  "iso": [
+   "2026-12-15",
+   "2026-12-16",
+   "2026-12-17",
+   "2026-12-18",
+   "2026-12-19"
+  ]
+ },
+ "cont": {
+  "idx": 3,
+  "done": 2
+ },
+ "review": {
+  "total": 30,
+  "first": "الفاتحة ١ – ٤",
+  "last": "البقرة ١١٠ – ١٤١"
+ },
+ "today": "2026-12-18"
+}

@@ -1,706 +1,741 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:go_router/go_router.dart';
-import '../../core/theme/app_spacing.dart';
-
-import '../../core/providers/clock_providers.dart';
 import '../../core/theme/app_palette.dart';
-import 'domain/memorization_models.dart';
-import 'providers/memorization_providers.dart';
-import 'providers/review_providers.dart';
+import '../../core/theme/app_spacing.dart';
+import 'domain/plan_engine.dart';
+import 'domain/plan_models.dart';
+import 'domain/plan_text.dart';
+import 'domain/quran_index.dart';
+import 'plan_setup_page.dart';
+import 'providers/plan_providers.dart';
+import 'widgets/plan_widgets.dart';
 
-/// تبويب حفظي: خطة الحفظ الحالية، تسجيل صفحات النهاردة، وسجل آخر الأيام.
-class MemorizationPage extends ConsumerWidget {
+/// شاشة حفظ القرآن زي رفيق ٧.٨: صف أزرار فوق، ملخص الخطة بالخانات،
+/// كارتا «حفظ اليوم» و«المراجعة»، وبعدهم «تفاصيل الخطة».
+class MemorizationPage extends ConsumerStatefulWidget {
   const MemorizationPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final palette = Theme.of(context).extension<AppPalette>()!;
-    final text = Theme.of(context).textTheme;
-    final state = ref.watch(memorizationProvider);
+  ConsumerState<MemorizationPage> createState() => _MemorizationPageState();
+}
+
+class _MemorizationPageState extends ConsumerState<MemorizationPage> {
+  bool _askQueued = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(planProvider).value;
+    final engine = ref.watch(planEngineProvider);
+    final text = ref.watch(planTextProvider);
+
+    if (state == null || engine == null || text == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('حفظ القرآن')),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
     final plan = state.plan;
-    // اليوم بيتتابع من todayProvider، فلما اليوم يتغير الشاشة بتتحدث لوحدها.
-    final today = ref.watch(todayProvider).value ?? DateTime.now();
-    final notifier = ref.read(memorizationProvider.notifier);
+    if (!plan.active) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('إعداد الخطة'),
+          leading: const PlanBackButton(),
+        ),
+        body: const PlanSetupView(),
+      );
+    }
+
+    final today = ref.watch(planTodayProvider);
+    _scheduleMissedQuestion(state, engine, today);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('حفظي')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(16, 8, 16, AppLayout.contentBottomPadding(context)),
-        children: <Widget>[
-          _PlanCard(state: state, palette: palette),
-          const SizedBox(height: 12),
-          _TodayCard(
-            state: state,
-            today: today,
-            palette: palette,
-            onAdd: notifier.markPageToday,
-            onUndo: notifier.undoToday,
-          ),
-          const SizedBox(height: 12),
-          _PlanModeCard(
-            plan: plan,
-            palette: palette,
-            onNewPlan: () => _showPlanSheet(context, ref),
-          ),
-          const SizedBox(height: 12),
-          _DailyTargetCard(
-            plan: plan,
-            palette: palette,
-            onChange: notifier.setDailyTarget,
-          ),
-          const SizedBox(height: 12),
-          _ReviewCard(palette: palette),
-          const SizedBox(height: 12),
-          const _ReminderCard(),
-          const SizedBox(height: 12),
-          _HistoryCard(state: state, today: today, palette: palette),
-          const SizedBox(height: 12),
-          Text(
-            'المراجعة والاختبار وإشعار الورد بييجوا بعد ما تتحدد طريقة تقسيم الخطة.',
-            style: text.bodySmall,
-          ),
-        ],
+      appBar: AppBar(
+        leading: const PlanBackButton(),
+        title: const Text('حفظ القرآن'),
+      ),
+      body: _PlanBody(
+        state: state,
+        engine: engine,
+        text: text,
+        today: today,
       ),
     );
   }
-}
 
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.state, required this.palette});
-
-  final MemorizationState state;
-  final AppPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+  /// مودال الأيام الفايتة: مرة واحدة، زي pzAsk.
+  void _scheduleMissedQuestion(
+    MemorizationState state,
+    PlanEngine engine,
+    String today,
+  ) {
+    if (_askQueued) return;
     final plan = state.plan;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Text('خطة الحفظ', style: text.titleMedium),
-              const Spacer(),
-              Text(
-                '${plan.pagesMemorized} / $kTotalMushafPages',
-                textDirection: TextDirection.ltr,
-                style: text.labelLarge,
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: plan.ratio,
-              minHeight: 8,
-              backgroundColor: palette.outline,
-              valueColor: AlwaysStoppedAnimation<Color>(palette.gold),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              _Stat(
-                label: 'الصفحة الحالية',
-                value: plan.started ? '${plan.currentPage}' : '—',
-                palette: palette,
-              ),
-              _Stat(
-                label: 'الباقي',
-                value: '${plan.pagesRemaining}',
-                palette: palette,
-              ),
-              _Stat(
-                label: 'أيام متبقية',
-                value: plan.daysToFinish?.toString() ?? '—',
-                palette: palette,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
+    if (!plan.active || plan.missedAsked) return;
+    final start = plan.startDate;
+    if (start == null) return;
+    var missed = 0;
+    var cursor = start;
+    var guard = 0;
+    while (cursor.compareTo(today) < 0 && guard++ < 4000) {
+      final entry = state.log[cursor];
+      if (!(entry?.memorizedDone ?? false)) missed++;
+      cursor = PlanEngine.addDays(cursor, 1);
+    }
+    if (missed == 0) return;
+    _askQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await showMissedDaysDialog(context, ref, missed);
+    });
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.label,
-    required this.value,
-    required this.palette,
-  });
-
-  final String label;
-  final String value;
-  final AppPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Expanded(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            value,
-            textDirection: TextDirection.ltr,
-            style: text.titleMedium,
-          ),
-          Text(
-            label,
-            style: text.labelSmall?.copyWith(color: palette.textMuted),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _TodayCard extends StatelessWidget {
-  const _TodayCard({
+class _PlanBody extends ConsumerWidget {
+  const _PlanBody({
     required this.state,
+    required this.engine,
+    required this.text,
     required this.today,
-    required this.palette,
-    required this.onAdd,
-    required this.onUndo,
   });
 
   final MemorizationState state;
-  final DateTime today;
-  final AppPalette palette;
-  final VoidCallback onAdd;
-  final VoidCallback onUndo;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final today = state.todayPagesAt(this.today);
-    final target = state.plan.dailyTarget;
-    final done = today >= target;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: done ? palette.gold : palette.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text('النهاردة', style: text.titleSmall),
-          const SizedBox(height: 6),
-          Text(
-            today >= target
-                ? 'خلصت ورد النهاردة ($today صفحة)'
-                : '$today من $target صفحة',
-            style: text.bodyMedium,
-          ),
-          const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: FilledButton.icon(
-                  onPressed: onAdd,
-                  icon: const Icon(Icons.check, size: 18),
-                  label: const Text('حفظت صفحة'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (today > 0)
-                OutlinedButton(
-                  onPressed: onUndo,
-                  child: const Text('تراجع'),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DailyTargetCard extends StatelessWidget {
-  const _DailyTargetCard({
-    required this.plan,
-    required this.palette,
-    required this.onChange,
-  });
-
-  final MemorizationPlan plan;
-  final AppPalette palette;
-  final ValueChanged<int> onChange;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text('الهدف اليومي', style: text.titleSmall),
-          const SizedBox(height: 4),
-          Text('${plan.dailyTarget} صفحة في اليوم', style: text.bodyMedium),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            children: <Widget>[
-              for (final value in <int>[1, 2, 5, 10])
-                ChoiceChip(
-                  label: Text('$value'),
-                  selected: plan.dailyTarget == value,
-                  onSelected: (_) => onChange(value),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _HistoryCard extends StatelessWidget {
-  const _HistoryCard({
-    required this.state,
-    required this.today,
-    required this.palette,
-  });
-
-  final MemorizationState state;
-  final DateTime today;
-  final AppPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final days = <DateTime>[
-      for (var i = 0; i < 7; i++) today.subtract(Duration(days: i)),
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Text('آخر ٧ أيام', style: text.titleSmall),
-              const Spacer(),
-              Text(
-                '${state.streakDaysAt(today)} يوم متتابع',
-                style: text.labelSmall?.copyWith(color: palette.textMuted),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: <Widget>[
-              for (final day in days.reversed)
-                Expanded(
-                  child: Column(
-                    children: <Widget>[
-                      Container(
-                        height: 34,
-                        margin: const EdgeInsets.symmetric(horizontal: 3),
-                        decoration: BoxDecoration(
-                          color: (state.pagesOn(day) > 0)
-                              ? palette.goldCapsule
-                              : palette.cardHigh,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: palette.outline),
-                        ),
-                        child: Center(
-                          child: Text(
-                            '${state.pagesOn(day)}',
-                            textDirection: TextDirection.ltr,
-                            style: text.labelSmall,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _weekday(day),
-                        style: text.labelSmall?.copyWith(
-                          color: palette.textMuted,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _weekday(DateTime day) {
-    const names = <String>['ح', 'ن', 'ث', 'ر', 'خ', 'ج', 'س'];
-    return names[day.weekday % 7];
-  }
-}
-
-/// كارت نوع الخطة + إنشاء خطة جديدة.
-class _PlanModeCard extends StatelessWidget {
-  const _PlanModeCard({
-    required this.plan,
-    required this.palette,
-    required this.onNewPlan,
-  });
-
-  final MemorizationPlan plan;
-  final AppPalette palette;
-  final VoidCallback onNewPlan;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final required = plan.requiredDailyTarget;
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            plan.mode == PlanMode.free ? 'تقدّم حر' : 'خطة بموعد',
-            style: text.titleSmall,
-          ),
-          const SizedBox(height: 4),
-          Text(
-            plan.mode == PlanMode.free
-                ? 'هدف يومي من غير تاريخ نهاية، والتطبيق بيحسب المتوقع للختمة.'
-                : 'من صفحة ${plan.startPage} لصفحة ${plan.endPage}'
-                      '${plan.targetDate == null ? '' : ' — تاريخ النهاية ${plan.targetDate!.year}/${plan.targetDate!.month}/${plan.targetDate!.day}'}'
-                      '${required == null ? '' : '\nمحتاج $required صفحة في اليوم'}',
-            style: text.bodySmall,
-          ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: onNewPlan,
-            icon: const Icon(Icons.edit_calendar_outlined, size: 18),
-            label: const Text('خطة جديدة'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// كارت تذكير الورد اليومي.
-class _ReminderCard extends ConsumerWidget {
-  const _ReminderCard();
+  final PlanEngine engine;
+  final PlanText text;
+  final String today;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = Theme.of(context).extension<AppPalette>()!;
-    final text = Theme.of(context).textTheme;
-    final reminder = ref.watch(reminderProvider);
-    final notifier = ref.read(reminderProvider.notifier);
+    final themeText = Theme.of(context).textTheme;
+    final plan = state.plan;
+    final now = engine.today(plan, state.log, today);
+    final pieces = engine.pieces(plan);
+    final done = engine.cntDone(plan, state.log);
+    final complete = engine.allDone(plan, state.log);
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.outline),
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        AppLayout.contentBottomPadding(context),
       ),
+      children: <Widget>[
+        _ActionRow(plan: plan, complete: complete),
+        const SizedBox(height: 12),
+        if (now.wait)
+          PlanCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('حفظ القرآن', style: themeText.titleSmall),
+                const SizedBox(height: 8),
+                Text(
+                  'تبدأ يوم ${text.date(plan.startDate ?? today)}',
+                  style: themeText.titleMedium,
+                ),
+              ],
+            ),
+          )
+        else ...<Widget>[
+          _SummaryCard(
+            text: text,
+            engine: engine,
+            plan: plan,
+            now: now,
+            done: done,
+            complete: complete,
+          ),
+          const SizedBox(height: 12),
+          if (complete)
+            PlanCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    'الخطة',
+                    style: themeText.labelLarge?.copyWith(
+                      color: palette.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'ما شاء الله، أتممت الخطة كاملة',
+                    style: themeText.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${text.days(pieces.length)}، من صفحة '
+                    '${PlanText.ad('${engine.index.pageOf(plan.edition, math.min(engine.readStart(plan), engine.readEnd(plan)))}')} '
+                    'لصفحة '
+                    '${PlanText.ad('${engine.index.pageOf(plan.edition, math.max(engine.readStart(plan), engine.readEnd(plan)))}')}.',
+                    style: themeText.bodySmall?.copyWith(
+                      color: palette.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            _TodayCards(plan: plan, now: now, text: text, engine: engine),
+          const PlanSectionTitle('تفاصيل الخطة'),
+          _DaysList(
+            plan: plan,
+            state: state,
+            engine: engine,
+            text: text,
+            today: today,
+            total: pieces.length,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// صف الأزرار اللي فوق: إضافة خطة / تعديل الخطة / سجل الخطط.
+class _ActionRow extends ConsumerWidget {
+  const _ActionRow({required this.plan, required this.complete});
+
+  final MemorizationPlan plan;
+  final bool complete;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final canAdd = !plan.active || complete;
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: OutlinedButton(
+            onPressed: canAdd
+                ? () => context.push('/memorization/setup')
+                : null,
+            child: const Text('إضافة خطة'),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: FilledButton(
+            onPressed: () => context.push('/memorization/setup?edit=1'),
+            child: const Text('تعديل الخطة'),
+          ),
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          tooltip: 'سجل الخطط',
+          onPressed: () => context.push('/memorization/history'),
+          icon: Icon(Icons.history, color: palette.textMuted),
+        ),
+      ],
+    );
+  }
+}
+
+/// كارت «ملخص الخطة»: رقم اليوم والنسبة والشريط وست خانات (detChips).
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.text,
+    required this.engine,
+    required this.plan,
+    required this.now,
+    required this.done,
+    required this.complete,
+  });
+
+  final PlanText text;
+  final PlanEngine engine;
+  final MemorizationPlan plan;
+  final TodayState now;
+  final int done;
+  final bool complete;
+
+  @override
+  Widget build(BuildContext context) {
+    final themeText = Theme.of(context).textTheme;
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final total = now.total;
+    final index = math.min(now.idx + 1, total);
+    final percent = total == 0 ? 0 : (100 * done / total).floor();
+    final end = engine.readEnd(plan);
+    final start = engine.readStart(plan);
+
+    final chips = <(String, String)>[
+      ('المصحف', plan.edition.arabicTitle),
+      ('الاتجاه', text.direction(plan.direction)),
+      ('الورد اليومي', plan.unit == PlanUnit.cst ? 'مخصص' : plan.unit.title),
+      ('مدة الخطة', text.days(total)),
+      (
+        'الحفظ',
+        plan.direction == PlanDirection.desc && plan.unit != PlanUnit.cst
+            ? text.range(start, end)
+            : text.rangeByDirection(plan.direction, start, end),
+      ),
+      (
+        'المراجعة',
+        plan.reviewEnabled
+            ? '${text.rangeByDirection(plan.reviewDirection, plan.reviewStartVerse, plan.reviewEndVerse)}، ${text.direction(plan.reviewDirection)}'
+            : 'بدون',
+      ),
+    ];
+
+    return PlanCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Row(
             children: <Widget>[
-              Text('تذكير الورد', style: text.titleSmall),
+              Text('ملخص الخطة', style: themeText.titleSmall),
               const Spacer(),
-              Switch(
-                value: reminder.enabled,
-                onChanged: (value) async {
-                  final ok = await notifier.setEnabled(value);
-                  if (!ok && context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'محتاج إذن الإشعارات عشان أقدر أفكّرك.',
-                        ),
-                      ),
-                    );
-                  }
-                },
+              Text(
+                complete ? 'مكتملة' : 'ورد اليوم',
+                style: themeText.labelSmall?.copyWith(color: palette.textMuted),
               ),
             ],
           ),
+          const SizedBox(height: 10),
           Row(
             children: <Widget>[
-              Text('الوقت: ${reminder.timeLabel}', style: text.bodyMedium),
-              const Spacer(),
-              TextButton(
-                onPressed: () async {
-                  final picked = await showTimePicker(
-                    context: context,
-                    initialTime: TimeOfDay(
-                      hour: reminder.hour,
-                      minute: reminder.minute,
+              Text.rich(
+                TextSpan(
+                  children: <InlineSpan>[
+                    const TextSpan(text: 'يوم '),
+                    TextSpan(
+                      text: PlanText.ad('$index'),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
-                  );
-                  if (picked != null) {
-                    await notifier.setTime(picked.hour, picked.minute);
-                  }
-                },
-                child: const Text('تغيير'),
+                    TextSpan(text: ' من ${PlanText.ad('$total')}'),
+                  ],
+                ),
+                style: themeText.titleSmall,
+              ),
+              const Spacer(),
+              Text(
+                '${PlanText.ad('$percent')}٪',
+                style: themeText.titleSmall?.copyWith(color: palette.gold),
               ),
             ],
           ),
-          Text(
-            'إشعار واحد في اليوم. لو الإشعارات مقفولة من إعدادات النظام مش هيوصل.',
-            style: text.bodySmall?.copyWith(color: palette.textMuted),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// شيت إنشاء خطة جديدة: تقدّم حر أو بموعد.
-Future<void> _showPlanSheet(BuildContext context, WidgetRef ref) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (context) => const _NewPlanSheet(),
-  );
-}
-
-class _NewPlanSheet extends ConsumerStatefulWidget {
-  const _NewPlanSheet();
-
-  @override
-  ConsumerState<_NewPlanSheet> createState() => _NewPlanSheetState();
-}
-
-class _NewPlanSheetState extends ConsumerState<_NewPlanSheet> {
-  PlanMode _mode = PlanMode.free;
-  int _dailyTarget = 1;
-  int _startPage = 1;
-  int _endPage = kTotalMushafPages;
-  DateTime _targetDate = DateTime.now().add(const Duration(days: 30));
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = Theme.of(context).extension<AppPalette>()!;
-    final text = Theme.of(context).textTheme;
-
-    return Padding(
-      padding: EdgeInsets.only(
-        left: 16,
-        right: 16,
-        bottom: MediaQuery.of(context).viewInsets.bottom + 24,
-      ),
-      child: ListView(
-        shrinkWrap: true,
-        children: <Widget>[
-          Text('خطة جديدة', style: text.titleMedium),
-          const SizedBox(height: 12),
-          SegmentedButton<PlanMode>(
-            segments: const <ButtonSegment<PlanMode>>[
-              ButtonSegment<PlanMode>(
-                value: PlanMode.free,
-                label: Text('تقدّم حر'),
+          const SizedBox(height: 8),
+          PlanProgressBar(value: total == 0 ? 0 : done / total, height: 8),
+          const SizedBox(height: 8),
+          Row(
+            children: <Widget>[
+              Text(
+                'أتممت ${PlanText.ad('$done')}',
+                style: themeText.bodySmall?.copyWith(color: palette.textMuted),
               ),
-              ButtonSegment<PlanMode>(
-                value: PlanMode.deadline,
-                label: Text('بموعد'),
+              const Spacer(),
+              Text(
+                'متبقي ${PlanText.ad('${math.max(0, total - done)}')}',
+                style: themeText.bodySmall?.copyWith(color: palette.textMuted),
               ),
             ],
-            selected: <PlanMode>{_mode},
-            onSelectionChanged: (value) =>
-                setState(() => _mode = value.first),
-          ),
-          const SizedBox(height: 16),
-          if (_mode == PlanMode.free) ...<Widget>[
-            Text('الهدف اليومي (صفحات)', style: text.labelLarge),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              children: <Widget>[
-                for (final value in <int>[1, 2, 5, 10])
-                  ChoiceChip(
-                    label: Text('$value'),
-                    selected: _dailyTarget == value,
-                    onSelected: (_) => setState(() => _dailyTarget = value),
-                  ),
-              ],
-            ),
-          ] else ...<Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: _NumberField(
-                    label: 'من صفحة',
-                    value: _startPage,
-                    onChanged: (v) => setState(() => _startPage = v),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _NumberField(
-                    label: 'لصفحة',
-                    value: _endPage,
-                    onChanged: (v) => setState(() => _endPage = v),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'تاريخ النهاية: ${_targetDate.year}/${_targetDate.month}/${_targetDate.day}',
-              style: text.bodyMedium,
-            ),
-            TextButton(
-              onPressed: () async {
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: _targetDate,
-                  firstDate: DateTime.now().add(const Duration(days: 1)),
-                  lastDate: DateTime.now().add(const Duration(days: 3650)),
-                );
-                if (picked != null) setState(() => _targetDate = picked);
-              },
-              child: const Text('تغيير التاريخ'),
-            ),
-          ],
-          const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () async {
-              final notifier = ref.read(memorizationProvider.notifier);
-              if (_mode == PlanMode.deadline) {
-                final pages = (_endPage - _startPage + 1).clamp(1, 604);
-                final days = _targetDate
-                    .difference(DateTime.now())
-                    .inDays
-                    .clamp(1, 3650);
-                await notifier.startPlan(
-                  mode: PlanMode.deadline,
-                  startPage: _startPage,
-                  endPage: _endPage,
-                  targetDate: _targetDate,
-                  dailyTarget: (pages / days).ceil().clamp(1, 604),
-                );
-              } else {
-                await notifier.startPlan(
-                  mode: PlanMode.free,
-                  dailyTarget: _dailyTarget,
-                );
-              }
-              if (context.mounted) Navigator.of(context).pop();
-            },
-            child: const Text('ابدأ الخطة'),
           ),
           const SizedBox(height: 8),
           Text(
-            'الخطة الجديدة بتبدأ من صفحة 1 والسجل بيفضل زي ما هو.',
-            style: text.bodySmall?.copyWith(color: palette.textMuted),
+            '${plan.direction == PlanDirection.desc ? 'تنتهي الخطة عند' : 'المقرر حتى'} '
+            '${text.suraAyah(end)}، صفحة '
+            '${PlanText.ad('${engine.index.pageOf(plan.edition, end)}')}',
+            style: themeText.bodySmall,
           ),
+          const SizedBox(height: 12),
+          for (var row = 0; row < chips.length; row += 2)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    Expanded(
+                      child: _Chip(
+                        label: chips[row].$1,
+                        value: chips[row].$2,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: row + 1 < chips.length
+                          ? _Chip(
+                              label: chips[row + 1].$1,
+                              value: chips[row + 1].$2,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
-class _NumberField extends StatelessWidget {
-  const _NumberField({
-    required this.label,
-    required this.value,
-    required this.onChanged,
-  });
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.value});
 
   final String label;
-  final int value;
-  final ValueChanged<int> onChanged;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    return TextFormField(
-      initialValue: '$value',
-      keyboardType: TextInputType.number,
-      textDirection: TextDirection.ltr,
-      decoration: InputDecoration(
-        labelText: label,
-        border: const OutlineInputBorder(
-          borderRadius: BorderRadius.all(Radius.circular(16)),
-        ),
-      ),
-      onChanged: (text) {
-        final parsed = int.tryParse(text);
-        if (parsed != null && parsed >= 1 && parsed <= kTotalMushafPages) {
-          onChanged(parsed);
-        }
-      },
-    );
-  }
-}
-
-/// كارت المراجعة: بيفتح شاشة المراجعة والاختبار.
-class _ReviewCard extends ConsumerWidget {
-  const _ReviewCard({required this.palette});
-
-  final AppPalette palette;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final text = Theme.of(context).textTheme;
-    final due = ref.watch(pagesDueForReviewProvider);
+    final themeText = Theme.of(context).textTheme;
+    final palette = Theme.of(context).extension<AppPalette>()!;
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
       decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.outline),
+        color: palette.cardHigh,
+        borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Text('المراجعة والاختبار', style: text.titleSmall),
-          const SizedBox(height: 4),
           Text(
-            due.isEmpty
-                ? 'مفيش صفحات مستحقة للمراجعة.'
-                : '${due.length} صفحة محتاجة مراجعة.',
-            style: text.bodySmall,
+            label,
+            style: themeText.labelSmall?.copyWith(color: palette.textMuted),
           ),
-          const SizedBox(height: 10),
-          OutlinedButton.icon(
-            onPressed: () => context.push('/memorization/review'),
-            icon: const Icon(Icons.replay_outlined, size: 18),
-            label: const Text('افتح المراجعة'),
+          const SizedBox(height: 2),
+          Text(
+            value,
+            style: themeText.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
           ),
         ],
       ),
     );
+  }
+}
+
+/// «تم ✓» بعد تعليم اليوم.
+class _DoneLabel extends StatelessWidget {
+  const _DoneLabel();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Row(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text('تم'),
+        SizedBox(width: 4),
+        Icon(Icons.check, size: 16),
+      ],
+    );
+  }
+}
+
+/// كارتا «حفظ اليوم» و«المراجعة» (todayCards في ٧.٨).
+class _TodayCards extends ConsumerWidget {
+  const _TodayCards({
+    required this.plan,
+    required this.now,
+    required this.text,
+    required this.engine,
+  });
+
+  final MemorizationPlan plan;
+  final TodayState now;
+  final PlanText text;
+  final PlanEngine engine;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final themeText = Theme.of(context).textTheme;
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final segs = now.segs;
+    if (segs.isEmpty || now.fin) {
+      return Column(
+        children: <Widget>[
+          PlanCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('حفظ اليوم', style: themeText.titleSmall),
+                const SizedBox(height: 8),
+                Text(
+                  'لا يوجد ورد اليوم.',
+                  style: themeText.bodyMedium?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          PlanCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text('المراجعة', style: themeText.titleSmall),
+                const SizedBox(height: 8),
+                Text(
+                  'لا توجد مراجعة اليوم.',
+                  style: themeText.bodyMedium?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+    final memorized = now.memorizedDone;
+    final reviewed = now.reviewDone;
+    final review = now.review;
+
+    return Column(
+      children: <Widget>[
+        PlanCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('حفظ اليوم', style: themeText.titleSmall),
+              const SizedBox(height: 10),
+              PlanRangeText(text.segments(segs)),
+              const SizedBox(height: 6),
+              Text(
+                '${text.pages(plan.edition, segs)}، ${text.count(segs)}',
+                style: themeText.bodySmall?.copyWith(color: palette.textMuted),
+              ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: memorized
+                    ? OutlinedButton(
+                        onPressed: () => ref
+                            .read(planProvider.notifier)
+                            .toggleBit(DayLog.memorizedBit),
+                        child: const _DoneLabel(),
+                      )
+                    : FilledButton(
+                        onPressed: () => ref
+                            .read(planProvider.notifier)
+                            .toggleBit(DayLog.memorizedBit),
+                        child: const Text('أتممت الورد'),
+                      ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        PlanCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text('المراجعة', style: themeText.titleSmall),
+              const SizedBox(height: 10),
+              if (review == null)
+                Text(
+                  'لا توجد مراجعة اليوم.',
+                  style: themeText.bodyMedium?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                )
+              else ...<Widget>[
+                PlanRangeText(text.segments(review), compact: true),
+                const SizedBox(height: 6),
+                Text(
+                  text.pages(plan.edition, review),
+                  style: themeText.bodySmall?.copyWith(
+                    color: palette.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: reviewed
+                      ? OutlinedButton(
+                          onPressed: () => ref
+                              .read(planProvider.notifier)
+                              .toggleBit(DayLog.reviewedBit),
+                          child: const _DoneLabel(),
+                        )
+                      : FilledButton(
+                          onPressed: () => ref
+                              .read(planProvider.notifier)
+                              .toggleBit(DayLog.reviewedBit),
+                          child: const Text('أتممت المراجعة'),
+                        ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// قايمة الأيام الرأسية: لكل يوم ورده ومراجعته وأيقونة حالته.
+class _DaysList extends ConsumerWidget {
+  const _DaysList({
+    required this.plan,
+    required this.state,
+    required this.engine,
+    required this.text,
+    required this.today,
+    required this.total,
+  });
+
+  final MemorizationPlan plan;
+  final MemorizationState state;
+  final PlanEngine engine;
+  final PlanText text;
+  final String today;
+  final int total;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final themeText = Theme.of(context).textTheme;
+    var activeSet = false;
+    final rows = <Widget>[];
+    final pieces = engine.pieces(plan);
+    for (var j = 0; j < total; j++) {
+      final iso = engine.isoForJ(plan, state.log, j, today);
+      final entry = state.log[iso];
+      final full = entry?.complete ?? false;
+      final isMissed = iso.compareTo(today) < 0 && !full;
+      final isToday = iso == today;
+      final active = !activeSet && (isMissed || isToday);
+      if (active) activeSet = true;
+      final gated = !full && !active;
+      final piece = pieces[j];
+      final review = engine.reviewFor(plan, plan.dayOff + j);
+
+      rows.add(
+        Padding(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              SizedBox(
+                width: 26,
+                child: Text(
+                  PlanText.ad('${j + 1}'),
+                  style: themeText.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: gated ? palette.textMuted : null,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '${text.weekday(iso)} · ${text.date(iso)}'
+                      '${isToday ? ' · اليوم' : ''}',
+                      style: themeText.labelSmall?.copyWith(
+                        color: palette.textMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'ورد الحفظ: ${text.segments(piece)}، '
+                      '${text.pages(plan.edition, piece)}',
+                      style: themeText.bodySmall,
+                    ),
+                    Text(
+                      'ورد المراجعة: '
+                      '${review == null ? 'بدون' : '${text.segments(review)}، ${text.pages(plan.edition, review)}'}',
+                      style: themeText.bodySmall?.copyWith(
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 40,
+                child: full
+                    ? Icon(
+                        Icons.check_circle,
+                        size: 20,
+                        color: palette.qiblaAligned,
+                      )
+                    : gated
+                        ? Icon(
+                            Icons.lock_outline,
+                            size: 18,
+                            color: palette.textMuted,
+                          )
+                        : IconButton(
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(
+                              minWidth: 40,
+                              minHeight: 40,
+                            ),
+                            tooltip: 'تعويض اليوم',
+                            onPressed: () => ref
+                                .read(planProvider.notifier)
+                                .completeDay(iso),
+                            icon: Icon(
+                              isMissed
+                                  ? Icons.close
+                                  : Icons.radio_button_unchecked,
+                              size: 18,
+                              color: palette.gold,
+                            ),
+                          ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        PlanCard(child: Column(children: rows)),
+        const SizedBox(height: 6),
+        Text(
+          'إذا فاتك يوم، اضغط × لتعويضه وفتح ما بعده',
+          style: themeText.labelSmall?.copyWith(color: palette.textMuted),
+        ),
+      ],
+    );
+  }
+}
+
+/// مودال الأيام الفايتة (pzAsk).
+Future<void> showMissedDaysDialog(
+  BuildContext context,
+  WidgetRef ref,
+  int missed,
+) async {
+  final title = missed == 1
+      ? 'فاتك الورد في يوم'
+      : 'فاتك الورد في ${PlanText.ad('$missed')} أيام';
+  final choice = await showDialog<MissedPolicy>(
+    context: context,
+    barrierDismissible: false,
+    builder: (context) => AlertDialog(
+      title: Text(title),
+      content: const Text(
+        'هل تستمر الخطة كما هي، أم يتأجل الورد وتتحرك المواعيد؟',
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(MissedPolicy.cont),
+          child: const Text('تستمر كما هي'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(MissedPolicy.post),
+          child: const Text('يتأجل الورد'),
+        ),
+      ],
+    ),
+  );
+  if (choice != null) {
+    await ref.read(planProvider.notifier).setMissedPolicy(choice);
   }
 }

@@ -42,20 +42,28 @@ extension AdhkarPeriodText on AdhkarPeriod {
 }
 
 /// ذكر واحد. [repeat] هو عدد المرات المطلوب، و[reference] مرجع النص
-/// زي ما هو مكتوب في المصدر بالحرف.
+/// زي ما هو مكتوب في المصدر بالحرف (ممكن يكون فاضي لو الذكر مش من المصدر
+/// الموثّق)، و[fadl] نص الفضل اللي بيظهر تحت الذكر.
 class Dhikr {
   const Dhikr({
     required this.id,
     required this.text,
     required this.repeat,
-    required this.reference,
+    this.reference = '',
+    this.fadl = '',
     this.chapter,
   });
 
   final String id;
   final String text;
   final int repeat;
+
+  /// مرجع الحديث من المصدر. فاضي لو الذكر مأخوذ من غير المصدر الموثّق.
   final String reference;
+
+  /// فضل الذكر كما ورد في المحتوى المنقول.
+  final String fadl;
+
   final String? chapter;
 }
 

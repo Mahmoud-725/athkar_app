@@ -5,10 +5,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/adhkar/adhkar_page.dart';
 import '../../features/home/home_page.dart';
 import '../../features/memorization/memorization_page.dart';
+import '../../features/memorization/plan_history_page.dart';
+import '../../features/memorization/plan_setup_page.dart';
 import '../../features/prayer/prayer_times_page.dart';
 import '../../features/about/about_page.dart';
 import '../../features/adhan/adhan_settings_page.dart';
-import '../../features/memorization/memorization_review_page.dart';
 import '../../features/qibla/qibla_page.dart';
 import '../../features/settings/settings_page.dart';
 import '../../features/quran/quran_page.dart';
@@ -28,7 +29,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: <RouteBase>[
               GoRoute(
                 path: '/home',
-                builder: (context, state) => const HomePage(),
+                builder: (context, state) => HomePage(
+                  onOpenMemorization: () => context.go('/memorization'),
+                  onOpenSetup: () => context.go('/memorization/setup'),
+                ),
                 routes: <RouteBase>[
                   GoRoute(
                     path: 'settings',
@@ -83,9 +87,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, state) => const MemorizationPage(),
                 routes: <RouteBase>[
                   GoRoute(
-                    path: 'review',
-                    builder: (context, state) =>
-                        const MemorizationReviewPage(),
+                    path: 'setup',
+                    builder: (context, state) => const PlanSetupPage(),
+                  ),
+                  GoRoute(
+                    path: 'history',
+                    builder: (context, state) => const PlanHistoryPage(),
                   ),
                 ],
               ),

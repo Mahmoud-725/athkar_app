@@ -229,11 +229,17 @@ class _DhikrCard extends ConsumerWidget {
             ),
             textAlign: TextAlign.right,
           ),
-          const SizedBox(height: 10),
-          Text(
-            dhikr.reference,
-            style: text.bodySmall?.copyWith(color: palette.textMuted),
-          ),
+          if (dhikr.fadl.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 12),
+            _FadlBox(fadl: dhikr.fadl, palette: palette),
+          ],
+          if (dhikr.reference.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 10),
+            Text(
+              dhikr.reference,
+              style: text.bodySmall?.copyWith(color: palette.textMuted),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             children: <Widget>[
@@ -258,6 +264,46 @@ class _DhikrCard extends ConsumerWidget {
                 child: Text(finished ? 'أعد' : 'تم'),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// صندوق الفضل: خلفية خفيفة بلون النحاسي وحد رفيع، عشان يبان كملاحظة
+/// مش كجزء من نص الذكر.
+class _FadlBox extends StatelessWidget {
+  const _FadlBox({required this.fadl, required this.palette});
+
+  final String fadl;
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      decoration: BoxDecoration(
+        color: palette.gold.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.gold.withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text(
+            'الفضل',
+            style: text.labelSmall?.copyWith(
+              color: palette.gold,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            fadl,
+            style: text.bodySmall?.copyWith(color: palette.textMuted, height: 1.7),
           ),
         ],
       ),
