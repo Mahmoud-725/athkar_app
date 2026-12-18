@@ -38,11 +38,28 @@ android {
         abortOnError = false
     }
 
+    signingConfigs {
+        create("release") {
+            // مفتاح التوقيع الثابت بييجي من الـ CI (base64 في GitHub secret).
+            // لو مش موجود، بنرجع لمفتاح الـ debug عشان البناء المحلي يفضل شغال.
+            val keystoreFile = file("../athkar-release.keystore")
+            if (keystoreFile.exists()) {
+                storeFile = keystoreFile
+                storePassword = System.getenv("ATHKAR_STORE_PASSWORD")
+                keyAlias = System.getenv("ATHKAR_KEY_ALIAS") ?: "athkar"
+                keyPassword = System.getenv("ATHKAR_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // نفس المفتاح في كل بناء عشان النسخ تتركب فوق بعضها.
+            signingConfig = if (file("../athkar-release.keystore").exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 }

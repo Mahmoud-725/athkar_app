@@ -69,6 +69,21 @@ class CalculationSettingsNotifier extends Notifier<CalculationSettings> {
   void setMadhab(Madhab madhab) {
     state = state.copyWith(madhab: madhab);
   }
+
+  /// تعديل يدوي لصلاة واحدة بالدقايق. صفر معناه نشيل التعديل.
+  void setAdjustment(PrayerSlot slot, int minutes) {
+    final next = Map<PrayerSlot, int>.from(state.adjustments);
+    if (minutes == 0) {
+      next.remove(slot);
+    } else {
+      next[slot] = minutes;
+    }
+    state = state.copyWith(adjustments: next);
+  }
+
+  void resetAdjustments() {
+    state = state.copyWith(adjustments: const <PrayerSlot, int>{});
+  }
 }
 
 final calculationSettingsProvider =
@@ -100,16 +115,26 @@ final prayerDayProvider = Provider<PrayerDay?>((ref) {
     parameters,
   );
 
+  final raw = <PrayerSlot, DateTime>{
+    PrayerSlot.fajr: times.fajr.toLocal(),
+    PrayerSlot.sunrise: times.sunrise.toLocal(),
+    PrayerSlot.dhuhr: times.dhuhr.toLocal(),
+    PrayerSlot.asr: times.asr.toLocal(),
+    PrayerSlot.maghrib: times.maghrib.toLocal(),
+    PrayerSlot.isha: times.isha.toLocal(),
+  };
+
+  // التعديل اليدوي بيتطبق على المواقيت المحسوبة، وبيفضل ترتيب اليوم زي ما هو.
+  final adjusted = <PrayerSlot, DateTime>{
+    for (final entry in raw.entries)
+      entry.key: entry.value.add(
+        Duration(minutes: settings.adjustmentFor(entry.key)),
+      ),
+  };
+
   return PrayerDay(
     date: DateTime(now.year, now.month, now.day),
-    times: <PrayerSlot, DateTime>{
-      PrayerSlot.fajr: times.fajr.toLocal(),
-      PrayerSlot.sunrise: times.sunrise.toLocal(),
-      PrayerSlot.dhuhr: times.dhuhr.toLocal(),
-      PrayerSlot.asr: times.asr.toLocal(),
-      PrayerSlot.maghrib: times.maghrib.toLocal(),
-      PrayerSlot.isha: times.isha.toLocal(),
-    },
+    times: adjusted,
   );
 });
 

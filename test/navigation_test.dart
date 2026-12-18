@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:athkar_app/features/home/providers/home_providers.dart';
 import 'package:athkar_app/features/prayer/providers/prayer_providers.dart';
+import 'package:athkar_app/features/adhkar/domain/dhikr.dart';
+import 'package:athkar_app/features/adhkar/providers/adhkar_providers.dart';
 import 'package:athkar_app/main.dart';
 
 import 'test_fonts.dart';
@@ -21,6 +23,21 @@ class _FixedDhikr extends DhikrProgressNotifier {
 }
 
 final _overrides = [
+  adhkarDataProvider.overrideWith(
+    (ref) async => <AdhkarCollection>[
+      const AdhkarCollection(
+        period: AdhkarPeriod.morning,
+        items: <Dhikr>[
+          Dhikr(
+            id: 'nav-1',
+            text: 'سبحان الله.',
+            repeat: 1,
+            reference: 'مرجع تجريبي',
+          ),
+        ],
+      ),
+    ],
+  ),
   clockProvider.overrideWith((ref) => Stream<DateTime>.value(_fixedNow)),
   appLocationProvider.overrideWith(
     (ref) async => const AppLocation(
@@ -51,7 +68,7 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.auto_stories_outlined));
     await tester.pumpAndSettle();
-    expect(find.textContaining('التصنيفات وشاشة الذكر'), findsOneWidget);
+    expect(find.text('الصباح'), findsOneWidget);
 
     await tester.tap(find.byIcon(Icons.home_outlined));
     await tester.pumpAndSettle();

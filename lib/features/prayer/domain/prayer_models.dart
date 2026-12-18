@@ -123,15 +123,28 @@ class CalculationSettings {
   const CalculationSettings({
     this.method = CalculationMethod.egyptian,
     this.madhab = Madhab.shafi,
+    this.adjustments = const <PrayerSlot, int>{},
   });
 
   final CalculationMethod method;
   final Madhab madhab;
 
-  CalculationSettings copyWith({CalculationMethod? method, Madhab? madhab}) {
+  /// تعديل يدوي بالدقايق لكل صلاة. موجب يعني بعد الوقت، سالب يعني قبله.
+  final Map<PrayerSlot, int> adjustments;
+
+  int adjustmentFor(PrayerSlot slot) => adjustments[slot] ?? 0;
+
+  bool get hasAdjustments => adjustments.values.any((value) => value != 0);
+
+  CalculationSettings copyWith({
+    CalculationMethod? method,
+    Madhab? madhab,
+    Map<PrayerSlot, int>? adjustments,
+  }) {
     return CalculationSettings(
       method: method ?? this.method,
       madhab: madhab ?? this.madhab,
+      adjustments: adjustments ?? this.adjustments,
     );
   }
 }
