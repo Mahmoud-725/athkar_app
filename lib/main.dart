@@ -1,11 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/boot/boot_reschedule.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_mode_provider.dart';
 
 void main() {
+  // الـ entrypoint بتاع إعادة جدولة الأذان بيتنده بالاسم من الكود الأصلي
+  // (AdhanBootReceiver) بعد البوت، والمرجع ده بيمنع الـ AOT إنه يشيله.
+  if (bootEntrypoints.isEmpty) return;
   runApp(const ProviderScope(child: AthkarApp()));
 }
 

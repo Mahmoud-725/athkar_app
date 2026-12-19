@@ -9,7 +9,12 @@ import '../../features/prayer/domain/prayer_models.dart';
 import '../../features/prayer/providers/prayer_providers.dart';
 import '../notifications/local_notifications.dart';
 
-/// بيتشغّل من [AdhanBootReceiver] بعد إعادة تشغيل الموبايل أو تحديث التطبيق.
+/// مرجع حقيقي للـ entrypoint. الـ AOT بيشيل أي دالة مش مستخدمة، والكود
+/// الأصلي بينده [adhanBootReschedule] بالاسم من Kotlin فمش شايفه — المرجع ده
+/// في main.dart بيمنع شيله.
+final List<Function> bootEntrypoints = <Function>[adhanBootReschedule];
+
+/// بيتشغّل من AdhanBootReceiver بعد إعادة تشغيل الموبايل أو تحديث التطبيق.
 ///
 /// الفكرة: بدل ما أندرويد يرجّع المنبهات القديمة زي ما هي (وكان بيرجّع كمان
 /// اللي وقتها عدّى فيضرب على طول)، التطبيق بيحسب المواقيت من جديد من آخر
