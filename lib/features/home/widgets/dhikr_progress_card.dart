@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_palette.dart';
+import '../../../core/utils/arabic_digits.dart';
 
 /// كارت أذكار الصباح أو المساء مع عدّاد التقدم.
 class DhikrProgressCard extends StatelessWidget {
@@ -48,7 +49,10 @@ class DhikrProgressCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Text('$done من $total', style: text.bodySmall),
+              Text(
+                ArabicDigits.format('$done من $total'),
+                style: text.bodySmall,
+              ),
               const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(999),

@@ -42,7 +42,7 @@ void main() {
     text = PlanText(index);
   });
 
-  test('تطابق كامل مع رفيق ٧.٨ على ١٥ حالة + المراجعة', () {
+  test('تطابق كامل مع رفيق 7.8 على 15 حالة + المراجعة', () {
     final doc =
         jsonDecode(
               File('test/fixtures/rafiq78_reference.json').readAsStringSync(),
@@ -155,7 +155,7 @@ void main() {
     }
   });
 
-  test('مثال ٣٠ يوم من الفاتحة ١', () {
+  test('مثال 30 يوم من الفاتحة 1', () {
     final plan = derive(
       engine,
       const MemorizationPlan(
@@ -170,18 +170,18 @@ void main() {
     expect(pieces.length, 30);
     expect(
       text.segments(pieces.first),
-      'من سورة الفاتحة آية ١ إلى سورة البقرة آية ٢٥',
+      'من سورة الفاتحة آية 1 إلى سورة البقرة آية 25',
     );
     expect(
       text.pages(plan.edition, pieces.first),
-      'صفحة\u00A0١\u00A0–\u00A0٥',
+      'صفحة\u00A01\u00A0–\u00A05',
     );
-    expect(text.segments(pieces.last), 'آل عمران ١٨٦ – ٢٠٠');
-    expect(text.suraAyah(engine.readEnd(plan)), 'آل عمران ٢٠٠');
+    expect(text.segments(pieces.last), 'آل عمران 186 – 200');
+    expect(text.suraAyah(engine.readEnd(plan)), 'آل عمران 200');
     expect(engine.index.pageOf(plan.edition, engine.readEnd(plan)), 76);
     expect(engine.isoForJ(plan, const <String, DayLog>{}, 0, today), '2026-12-18');
     expect(engine.isoForJ(plan, const <String, DayLog>{}, 29, today), '2027-01-16');
-    expect(text.date('2027-01-16'), '١٦ يناير ٢٠٢٧');
+    expect(text.date('2027-01-16'), '16 يناير 2027');
     expect(text.weekday('2026-12-18'), 'الجمعة');
   });
 
@@ -241,13 +241,13 @@ void main() {
       ),
     );
     final review = engine.reviewPieces(plan);
-    // الجزء الأول فيه ٨ أرباع، فمدة المراجعة بتتقفل على ٨ أيام زي رفيق ٧.٨.
+    // الجزء الأول فيه 8 أرباع، فمدة المراجعة بتتقفل على 8 أيام زي رفيق 7.8.
     expect(review.length, 8);
     expect(
       text.segments(review.first),
-      'من سورة الفاتحة آية ١ إلى سورة البقرة آية ٢٥',
+      'من سورة الفاتحة آية 1 إلى سورة البقرة آية 25',
     );
-    expect(text.segments(review.last), 'البقرة ١٢٤ – ١٤١');
+    expect(text.segments(review.last), 'البقرة 124 – 141');
     expect(engine.reviewFor(plan, 8), isNull);
   });
 

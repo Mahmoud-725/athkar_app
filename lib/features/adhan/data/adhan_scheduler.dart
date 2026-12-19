@@ -109,6 +109,11 @@ class AdhanScheduler {
   /// مفتاح آخر نتيجة جدولة.
   static const String statusKey = 'adhan.scheduleStatus';
 
+  /// قناة تذكير ما قبل الأذان. المعرّف اتغيّر لأن أندرويد مش بيسمح بتغيير
+  /// أهمية قناة موجودة — القناة القديمة كانت بأهمية افتراضية، والقناة
+  /// الجديدة بأهمية عالية عشان التذكير يبان فعلًا في وقته.
+  static const String preChannelId = 'adhan_pre_v2';
+
   FlutterLocalNotificationsPlugin? _plugin;
 
   Future<FlutterLocalNotificationsPlugin> _ensure() async {
@@ -193,7 +198,7 @@ class AdhanScheduler {
       if (!when.isAfter(tz.TZDateTime.now(tz.local))) continue;
 
       final details = alarm.isPre
-          ? _silentDetails()
+          ? _preDetails(settings.alertFor(alarm.slot))
           : _detailsFor(settings.alertFor(alarm.slot), sound, channelId);
       final title = alarm.isPre
           ? 'باقي ${alarm.preMinutes} دقيقة على ${alarm.slot.arabicName}'
@@ -329,11 +334,12 @@ class AdhanScheduler {
       );
       await android.createNotificationChannel(
         const AndroidNotificationChannel(
-          'adhan_pre',
+          preChannelId,
           'تذكير قبل الأذان',
           description: 'تنبيه قبل وقت الصلاة بدقايق',
-          importance: Importance.defaultImportance,
+          importance: Importance.high,
           playSound: false,
+          enableVibration: true,
         ),
       );
     } catch (_) {
@@ -399,14 +405,19 @@ class AdhanScheduler {
     );
   }
 
-  NotificationDetails _silentDetails() => const NotificationDetails(
+  /// تذكير ما قبل الأذان: صامت من غير صوت، بس بأهمية عالية وباهتزاز لو
+  /// المستخدم مفعّله — قبل كده كان بأهمية افتراضية ومن غير اهتزاز خالص،
+  /// فكان ممكن يعدّي من غير ما ياخد باله.
+  NotificationDetails _preDetails(PrayerAlert alert) => NotificationDetails(
     android: AndroidNotificationDetails(
-      'adhan_pre',
+      preChannelId,
       'تذكير قبل الأذان',
       channelDescription: 'تنبيه قبل وقت الصلاة بدقايق',
-      importance: Importance.defaultImportance,
-      priority: Priority.defaultPriority,
+      importance: Importance.high,
+      priority: Priority.high,
       playSound: false,
+      enableVibration: alert.vibrate,
+      category: AndroidNotificationCategory.reminder,
     ),
   );
 }

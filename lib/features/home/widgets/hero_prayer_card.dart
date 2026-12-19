@@ -29,6 +29,13 @@ class HeroPrayerCard extends ConsumerWidget {
     final next = ref.watch(nextPrayerProvider);
     final day = ref.watch(prayerDayProvider);
     final now = ref.watch(clockProvider).value ?? DateTime.now();
+    // القادمة ممكن تكون فجر بكرة (بعد العشاء)، وساعتها بنقول «بكرة» عشان
+    // الرقم ما يبانش كأنه صلاة النهاردة.
+    final nextIsToday =
+        next != null &&
+        next.at.year == now.year &&
+        next.at.month == now.month &&
+        next.at.day == now.day;
 
     final heroInk = tokens.heroText;
     final mutedInk = heroInk.withValues(alpha: 0.72);
@@ -104,6 +111,7 @@ class HeroPrayerCard extends ConsumerWidget {
                       next == null
                           ? 'جاري حساب المواقيت'
                           : ArabicDigits.format(
+                              '${nextIsToday ? '' : 'بكرة · '}'
                               'متبقي ${DateText.remaining(next.remaining).replaceFirst('باقي ', '')}',
                             ),
                       style: text.bodySmall?.copyWith(color: softInk),
@@ -119,7 +127,7 @@ class HeroPrayerCard extends ConsumerWidget {
                             child: _PrayerColumn(
                               slot: slot,
                               time: day?.timeOf(slot),
-                              isNext: next?.slot == slot,
+                              isNext: nextIsToday && next.slot == slot,
                               ink: heroInk,
                               mutedInk: mutedInk,
                               accent: tokens.sunArcElapsed,

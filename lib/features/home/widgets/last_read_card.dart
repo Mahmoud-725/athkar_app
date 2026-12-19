@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_palette.dart';
 import '../../quran/providers/quran_providers.dart';
+import '../../../core/utils/arabic_digits.dart';
 
 /// كارت آخر موضع في المصحف مع شريط تقدم من 604 صفحة.
 class LastReadCard extends StatelessWidget {
@@ -50,7 +51,10 @@ class LastReadCard extends StatelessWidget {
               else ...<Widget>[
                 Text('سورة ${read.surahName}', style: text.bodyMedium),
                 const SizedBox(height: 2),
-                Text('صفحة ${read.page}', style: text.bodySmall),
+                Text(
+                  ArabicDigits.format('صفحة ${read.page}'),
+                  style: text.bodySmall,
+                ),
               ],
               const SizedBox(height: 12),
               ClipRRect(

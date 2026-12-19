@@ -19,7 +19,6 @@ class PrayerTimesPage extends ConsumerWidget {
     final palette = Theme.of(context).extension<AppPalette>()!;
     final text = Theme.of(context).textTheme;
     final day = ref.watch(prayerDayProvider);
-    final next = ref.watch(nextPrayerProvider);
     final location = ref.watch(appLocationProvider).value;
     final settings = ref.watch(calculationSettingsProvider);
     final now = ref.watch(clockProvider).value ?? DateTime.now();
@@ -48,7 +47,8 @@ class PrayerTimesPage extends ConsumerWidget {
           if (day == null)
             _Placeholder(text: 'جاري حساب المواقيت', palette: palette)
           else ...<Widget>[
-            _NextPrayerCard(next: next, palette: palette),
+            // الشاشة دي بتعرض النهاردة بس، فالقادمة هنا من مواقيت النهاردة.
+            _NextPrayerCard(next: day.nextFrom(now), palette: palette),
             const SizedBox(height: 12),
             _TimesCard(
               day: day,

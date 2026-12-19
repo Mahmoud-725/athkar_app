@@ -155,5 +155,17 @@ DateTime _today() {
 final nextPrayerProvider = Provider<NextPrayerInfo?>((ref) {
   final day = ref.watch(prayerDayProvider);
   final now = ref.watch(clockProvider).value ?? DateTime.now();
-  return day?.nextFrom(now);
+  if (day == null) return null;
+  final next = day.nextFrom(now);
+  if (next != null) return next;
+  // بعد العشاء: مفيش صلاة جاية النهاردة، فالقادمة هي فجر بكرة.
+  final location = ref.watch(appLocationProvider).value;
+  if (location == null) return next;
+  final settings = ref.watch(calculationSettingsProvider);
+  final tomorrow = computePrayerDay(
+    day: DateTime(day.date.year, day.date.month, day.date.day + 1),
+    location: location,
+    settings: settings,
+  );
+  return nextPrayerAfter(today: day, tomorrow: tomorrow, now: now);
 });

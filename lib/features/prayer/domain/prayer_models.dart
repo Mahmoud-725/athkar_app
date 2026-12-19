@@ -126,6 +126,15 @@ class PrayerDay {
   }
 }
 
+/// الصلاة القادمة: من مواقيت النهاردة، ولو النهاردة خلص (بعد العشاء)
+/// بناخد أول صلاة من مواقيت بكرة. قبل كده كان بيدور جوه النهاردة بس، فبعد
+/// العشاء كان بيرجع فاضي والكارت يفضل «جاري حساب المواقيت».
+NextPrayerInfo? nextPrayerAfter({
+  required PrayerDay today,
+  required PrayerDay tomorrow,
+  required DateTime now,
+}) => today.nextFrom(now) ?? tomorrow.nextFrom(now);
+
 class NextPrayerInfo {
   const NextPrayerInfo({
     required this.slot,

@@ -1,5 +1,9 @@
 /// تحويل الأرقام الغربية لأرقام عربية-هندية (٠١٢٣) للعرض.
 abstract final class ArabicDigits {
+  /// التطبيق بيعرض الأرقام لاتينية (0123) في كل الشاشات دلوقتي.
+  /// لو رجعنا للأرقام العربي-هندية، بيتغيّر هنا وبس.
+  static bool useArabicIndic = false;
+
   static const List<String> _digits = <String>[
     '٠',
     '١',
@@ -27,7 +31,9 @@ abstract final class ArabicDigits {
   }
 
   /// بيحوّل كل رقم في النص. الحاجات التانية زي النقطتين و«ص/م» بتفضل زي ما هي.
+  /// بيرجع النص زي ما هو لو [useArabicIndic] مقفول.
   static String format(String text) {
+    if (!useArabicIndic) return text;
     final buffer = StringBuffer();
     for (final rune in text.runes) {
       if (rune >= 0x30 && rune <= 0x39) {
