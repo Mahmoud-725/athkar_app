@@ -1,12 +1,77 @@
+import 'dart:convert';
+
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/notifications/local_notifications.dart';
 import '../../../core/system/audio_channel.dart';
 import '../../prayer/domain/prayer_models.dart';
-import '../domain/adhan_settings.dart';
 import '../domain/adhan_plan.dart';
+import '../domain/adhan_settings.dart';
 import '../domain/adhan_sound.dart';
+
+/// نتيجة آخر محاولة جدولة. بتتحفظ وبتتعرض في شاشة الأذان عشان الفشل ما
+/// يبقاش صامت زي ما كان.
+class AdhanScheduleResult {
+  const AdhanScheduleResult({
+    required this.scheduled,
+    required this.inexact,
+    required this.failed,
+    this.firstWhen,
+    this.error,
+    this.at,
+  });
+
+  /// عدد المنبهات اللي اتسجلت فعلًا.
+  final int scheduled;
+
+  /// منها اللي اتسجل بوقت تقريبي (إذن المنبهات الدقيقة مش ممنوح).
+  final int inexact;
+
+  /// عدد اللي فشل تسجيله.
+  final int failed;
+
+  /// أقرب وقت مجدول.
+  final DateTime? firstWhen;
+
+  /// كود آخر خطأ، لو فيه.
+  final String? error;
+
+  /// وقت المحاولة.
+  final DateTime? at;
+
+  bool get hasProblem => failed > 0 || scheduled == 0;
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'scheduled': scheduled,
+    'inexact': inexact,
+    'failed': failed,
+    'firstWhen': firstWhen?.toIso8601String(),
+    'error': error,
+    'at': at?.toIso8601String(),
+  };
+
+  factory AdhanScheduleResult.fromJson(Map<String, dynamic> json) {
+    DateTime? parse(Object? value) =>
+        value is String ? DateTime.tryParse(value) : null;
+    return AdhanScheduleResult(
+      scheduled: (json['scheduled'] as num?)?.toInt() ?? 0,
+      inexact: (json['inexact'] as num?)?.toInt() ?? 0,
+      failed: (json['failed'] as num?)?.toInt() ?? 0,
+      firstWhen: parse(json['firstWhen']),
+      error: json['error'] as String?,
+      at: parse(json['at']),
+    );
+  }
+
+  static const AdhanScheduleResult empty = AdhanScheduleResult(
+    scheduled: 0,
+    inexact: 0,
+    failed: 0,
+  );
+}
 
 /// جدولة إشعارات الأذان لكل صلاة على مواقيتها الحقيقية.
 ///
@@ -14,6 +79,9 @@ import '../domain/adhan_sound.dart';
 /// التطبيق وعند تغيّر اليوم أو الإعدادات.
 class AdhanScheduler {
   AdhanScheduler();
+
+  /// مفتاح آخر نتيجة جدولة.
+  static const String statusKey = 'adhan.scheduleStatus';
 
   FlutterLocalNotificationsPlugin? _plugin;
 
@@ -52,13 +120,12 @@ class AdhanScheduler {
 
   /// بيجدول الأذان على مواقيت الأيام [days] الحقيقية.
   ///
-  /// كل صلاة إشعار لوحده بوقتها بالظبط — مش منبه متكرر على نفس الساعة كل
-  /// يوم — لأن المواقيت بتتغير يوم بيوم. والقائمة نفسها بتتخطى أي وقت عدّى
-  /// (شوف [planAdhanAlarms])، فمستحيل يتسجل منبه وقته فات.
-  Future<void> reschedule({
+  /// القائمة بتتخطى أي وقت عدّى ([planAdhanAlarms])، ولو إذن المنبهات الدقيقة
+  /// مش ممنوح بنسجل بوقت تقريبي بدل ما نسيبه يضيع، وبنرجّع نتيجة بتتعرض في
+  /// الشاشة.
+  Future<AdhanScheduleResult> reschedule({
     required AdhanSettings settings,
     required List<PrayerDay> days,
-    bool exact = true,
   }) async {
     final plugin = await _ensure();
     await cancelAll();
@@ -68,37 +135,164 @@ class AdhanScheduler {
       settings: settings,
       now: DateTime.now(),
     );
-    if (alarms.isEmpty) return;
+    if (alarms.isEmpty) {
+      final result = AdhanScheduleResult(
+        scheduled: 0,
+        inexact: 0,
+        failed: 0,
+        at: DateTime.now(),
+      );
+      await _persist(result);
+      return result;
+    }
 
     final sound = await _notificationSound(settings);
     final channelId = _channelIdFor(settings);
+    // القنوات بتتعمل قبل أي جدولة: لو مش موجودة الإشعار مش هيظهر.
+    await _ensureChannels(plugin, channelId, sound);
+
+    var scheduled = 0;
+    var inexact = 0;
+    var failed = 0;
+    String? firstError;
+    DateTime? firstWhen;
 
     for (final alarm in alarms) {
       final when = tz.TZDateTime.from(alarm.when, tz.local);
       // حماية تانية قبل التسجيل: لو الوقت عدّى في نفس اللحظة، منسجلهوش.
       if (!when.isAfter(tz.TZDateTime.now(tz.local))) continue;
 
-      await plugin.zonedSchedule(
-        id: alarm.id,
-        title: alarm.isPre
-            ? 'باقي ${alarm.preMinutes} دقيقة على ${alarm.slot.arabicName}'
-            : 'حان الآن وقت صلاة ${alarm.slot.arabicName}',
-        body: alarm.isPre ? 'استعد للصلاة' : 'الله أكبر',
-        scheduledDate: when,
-        notificationDetails: alarm.isPre
-            ? _silentDetails()
-            : _detailsFor(
-                settings.alertFor(alarm.slot),
-                sound,
-                channelId,
-              ),
-        androidScheduleMode: exact
-            ? AndroidScheduleMode.exactAllowWhileIdle
-            : AndroidScheduleMode.inexactAllowWhileIdle,
-        payload: alarm.isPre
-            ? 'adhan-pre:${alarm.slot.name}'
-            : 'adhan:${alarm.slot.name}',
+      final details = alarm.isPre
+          ? _silentDetails()
+          : _detailsFor(settings.alertFor(alarm.slot), sound, channelId);
+      final title = alarm.isPre
+          ? 'باقي ${alarm.preMinutes} دقيقة على ${alarm.slot.arabicName}'
+          : 'حان الآن وقت صلاة ${alarm.slot.arabicName}';
+      final body = alarm.isPre ? 'استعد للصلاة' : 'الله أكبر';
+      final payload = alarm.isPre
+          ? 'adhan-pre:${alarm.slot.name}'
+          : 'adhan:${alarm.slot.name}';
+
+      var usedInexact = false;
+      try {
+        await plugin.zonedSchedule(
+          id: alarm.id,
+          title: title,
+          body: body,
+          scheduledDate: when,
+          notificationDetails: details,
+          androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+          payload: payload,
+        );
+      } on PlatformException {
+        // إذن المنبهات الدقيقة مش ممنوح (أو اتسحب): بنسجل غير دقيق بدل ما
+        // الإشعار يضيع خالص.
+        try {
+          await plugin.zonedSchedule(
+            id: alarm.id,
+            title: title,
+            body: body,
+            scheduledDate: when,
+            notificationDetails: details,
+            androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+            payload: payload,
+          );
+          usedInexact = true;
+        } catch (retryError) {
+          failed++;
+          firstError ??= retryError is PlatformException
+              ? retryError.code
+              : retryError.toString();
+          continue;
+        }
+      } catch (error) {
+        failed++;
+        firstError ??= error.toString();
+        continue;
+      }
+
+      scheduled++;
+      if (usedInexact) inexact++;
+      firstWhen ??= alarm.when;
+    }
+
+    final result = AdhanScheduleResult(
+      scheduled: scheduled,
+      inexact: inexact,
+      failed: failed,
+      firstWhen: firstWhen,
+      error: firstError,
+      at: DateTime.now(),
+    );
+    await _persist(result);
+    return result;
+  }
+
+  Future<void> _persist(AdhanScheduleResult result) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(statusKey, jsonEncode(result.toJson()));
+    } catch (_) {
+      // التخزين مش متاح: النتيجة بتفضل في الذاكرة.
+    }
+  }
+
+  /// آخر نتيجة جدولة محفوظة.
+  static Future<AdhanScheduleResult?> readStatus() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(statusKey);
+      if (raw == null) return null;
+      return AdhanScheduleResult.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
       );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// بتتأكد إن قنوات الإشعارات موجودة قبل الجدولة.
+  Future<void> _ensureChannels(
+    FlutterLocalNotificationsPlugin plugin,
+    String channelId,
+    AndroidNotificationSound? sound,
+  ) async {
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    if (android == null) return;
+    try {
+      await android.createNotificationChannel(
+        AndroidNotificationChannel(
+          channelId,
+          'الأذان (بصوت)',
+          description: 'إشعار وقت كل صلاة',
+          importance: Importance.max,
+          playSound: true,
+          sound: sound,
+        ),
+      );
+      await android.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'adhan_silent',
+          'الأذان (صامت)',
+          description: 'إشعار وقت كل صلاة من غير صوت',
+          importance: Importance.max,
+          playSound: false,
+        ),
+      );
+      await android.createNotificationChannel(
+        const AndroidNotificationChannel(
+          'adhan_pre',
+          'تذكير قبل الأذان',
+          description: 'تنبيه قبل وقت الصلاة بدقايق',
+          importance: Importance.defaultImportance,
+          playSound: false,
+        ),
+      );
+    } catch (_) {
+      // لو القناة موجودة أصلًا أو الإنشاء فشل، الجدولة نفسها هتوضح.
     }
   }
 

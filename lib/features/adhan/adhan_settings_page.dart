@@ -5,6 +5,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/system/audio_channel.dart';
 import '../../core/system/system_settings.dart';
 import '../../core/theme/app_palette.dart';
+import '../../core/utils/arabic_digits.dart';
 import '../../core/utils/date_text.dart';
 import '../prayer/domain/prayer_models.dart';
 import '../prayer/providers/prayer_providers.dart';
@@ -47,6 +48,7 @@ class AdhanSettingsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           const _PermissionBanner(),
+          const _ScheduleStatusCard(),
           if (settings.masterEnabled) ...<Widget>[
             const SizedBox(height: 12),
             _SoundCard(
@@ -221,6 +223,168 @@ class _PermissionBannerState extends ConsumerState<_PermissionBanner>
         ],
       ),
     );
+  }
+}
+
+/// بيعرض اللي اتسجل فعلًا: عدد الإشعارات وأقرب وقت، أو سبب الفشل مع زرار
+/// يفتح إعدادات المنبهات الدقيقة.
+class _ScheduleStatusCard extends ConsumerStatefulWidget {
+  const _ScheduleStatusCard();
+
+  @override
+  ConsumerState<_ScheduleStatusCard> createState() =>
+      _ScheduleStatusCardState();
+}
+
+class _ScheduleStatusCardState extends ConsumerState<_ScheduleStatusCard>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // رجع من إعدادات النظام: بنعيد الجدولة بالإذن الجديد.
+    if (state == AppLifecycleState.resumed) {
+      ref.read(adhanSettingsProvider.notifier).rescheduleNow();
+    }
+  }
+
+  /// ترجمة أكواد الفشل الشائعة لعبارة مفهومة.
+  static String? _reasonText(String? code) {
+    if (code == null || code.isEmpty) return null;
+    if (code.contains('exact_alarms')) return 'إذن المنبهات الدقيقة مقفول';
+    if (code.contains('permission')) return 'صلاحية مرفوضة';
+    if (code.contains('notifications')) return 'الإشعارات مقفولة';
+    return code;
+  }
+
+  Future<void> _openExactAlarmSettings() async {
+    final ok = await ref
+        .read(adhanSchedulerProvider)
+        .requestExactAlarmPermission();
+    if (ok) {
+      await ref.read(adhanSettingsProvider.notifier).rescheduleNow();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final text = Theme.of(context).textTheme;
+    final result = ref.watch(adhanScheduleStatusProvider);
+    final settings = ref.watch(adhanSettingsProvider);
+    if (result == null || !settings.masterEnabled) {
+      return const SizedBox.shrink();
+    }
+
+    final problem = result.hasProblem;
+    final approximate = !problem && result.inexact > 0;
+    final accent = problem ? palette.gold : palette.gold;
+
+    final String title;
+    final String body;
+    if (problem) {
+      title = 'مفيش أذان مجدول دلوقتي';
+      final reason = _reasonText(result.error);
+      body =
+          'آخر محاولة جدولة فشلت${reason == null ? '' : ' — $reason'}. '
+          'افتح إذن المنبهات والتذكيرات والتطبيق هيعيد الجدولة لوحده أول ما ترجع.';
+    } else if (approximate) {
+      title = 'الإشعارات متسجلة بوقت تقريبي';
+      body =
+          'إذن المنبهات الدقيقة مش ممنوح، فالتنبيه ممكن يوصل متأخر دقيقة أو '
+          'دقيقتين. لو فتحت الإذن هيبقى في وقت الصلاة بالثانية.';
+    } else {
+      title = 'مجدول ${PlanTextCounts.count(result.scheduled)}';
+      body = result.firstWhen == null
+          ? 'الجدولة تمام.'
+          : 'أقرب تنبيه ${ArabicDigits.format(DateText.time(result.firstWhen!))}.';
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.cardHigh,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: accent.withValues(alpha: problem ? 1 : 0.5)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(
+                problem
+                    ? Icons.error_outline
+                    : approximate
+                    ? Icons.schedule
+                    : Icons.notifications_active_outlined,
+                color: accent,
+              ),
+              const SizedBox(width: 8),
+              Expanded(child: Text(title, style: text.titleSmall)),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            body,
+            style: text.bodySmall?.copyWith(color: palette.textMuted),
+          ),
+          if (problem || approximate) ...<Widget>[
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: <Widget>[
+                OutlinedButton.icon(
+                  onPressed: _openExactAlarmSettings,
+                  icon: const Icon(Icons.alarm_on_outlined, size: 18),
+                  label: const Text('إذن المنبهات والتذكيرات'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await openNotificationSettings();
+                    ref.invalidate(notificationsEnabledProvider);
+                  },
+                  icon: const Icon(Icons.settings_outlined, size: 18),
+                  label: const Text('إعدادات النظام'),
+                ),
+              ],
+            ),
+          ] else ...<Widget>[
+            const SizedBox(height: 6),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () =>
+                    ref.read(adhanSettingsProvider.notifier).rescheduleNow(),
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('حدّث الجدولة'),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// صياغة عدد الإشعارات بالعربي.
+abstract final class PlanTextCounts {
+  static String count(int n) {
+    if (n == 1) return 'إشعار واحد';
+    if (n == 2) return 'إشعارين';
+    return '${ArabicDigits.format('$n')} إشعارات';
   }
 }
 

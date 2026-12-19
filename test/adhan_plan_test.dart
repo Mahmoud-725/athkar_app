@@ -1,3 +1,4 @@
+import 'package:athkar_app/features/adhan/data/adhan_scheduler.dart';
 import 'package:athkar_app/features/adhan/domain/adhan_plan.dart';
 import 'package:athkar_app/features/adhan/domain/adhan_settings.dart';
 import 'package:athkar_app/features/prayer/domain/prayer_models.dart';
@@ -116,5 +117,30 @@ void main() {
     ];
     final alarms = planAdhanAlarms(days: days, settings: enabled(), now: now);
     expect(alarms.length, kAdhanHorizonDays);
+  });
+
+  test('نتيجة الجدولة بتتحفظ وبتترجع زي ما هي', () {
+    final result = AdhanScheduleResult(
+      scheduled: 5,
+      inexact: 2,
+      failed: 0,
+      firstWhen: DateTime(2026, 12, 19, 16, 58),
+      at: DateTime(2026, 12, 19, 15, 0),
+    );
+    final again = AdhanScheduleResult.fromJson(result.toJson());
+    expect(again.scheduled, 5);
+    expect(again.inexact, 2);
+    expect(again.failed, 0);
+    expect(again.firstWhen, DateTime(2026, 12, 19, 16, 58));
+    expect(again.hasProblem, isFalse);
+  });
+
+  test('أي فشل أو صفر منبهات بيتعامل كحالة مشكلة', () {
+    const failed = AdhanScheduleResult(scheduled: 0, inexact: 0, failed: 1);
+    const none = AdhanScheduleResult(scheduled: 0, inexact: 0, failed: 0);
+    expect(failed.hasProblem, isTrue);
+    expect(none.hasProblem, isTrue);
+    const ok = AdhanScheduleResult(scheduled: 3, inexact: 1, failed: 0);
+    expect(ok.hasProblem, isFalse);
   });
 }

@@ -13,6 +13,27 @@ final adhanSchedulerProvider = Provider<AdhanScheduler>(
   (ref) => AdhanScheduler(),
 );
 
+/// آخر نتيجة جدولة، عشان شاشة الأذان تعرض اللي اتسجل فعلًا أو سبب الفشل.
+class AdhanScheduleStatusNotifier extends Notifier<AdhanScheduleResult?> {
+  @override
+  AdhanScheduleResult? build() {
+    _restore();
+    return null;
+  }
+
+  Future<void> _restore() async {
+    final saved = await AdhanScheduler.readStatus();
+    if (saved != null) state = saved;
+  }
+
+  void set(AdhanScheduleResult result) => state = result;
+}
+
+final adhanScheduleStatusProvider =
+    NotifierProvider<AdhanScheduleStatusNotifier, AdhanScheduleResult?>(
+      AdhanScheduleStatusNotifier.new,
+    );
+
 /// إعدادات الأذان لكل صلاة + إعادة الجدولة عند أي تغيير.
 class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
   static const String _key = AdhanSettings.prefsKey;
@@ -82,12 +103,30 @@ class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
     _lastSignature = signature;
     if (!state.anyEnabled) {
       await ref.read(adhanSchedulerProvider).cancelAll();
+      ref
+          .read(adhanScheduleStatusProvider.notifier)
+          .set(AdhanScheduleResult.empty);
       return;
     }
-    await ref.read(adhanSchedulerProvider).reschedule(
-      settings: state,
-      days: days,
-    );
+    // الفشل ما بيتبلعش: النتيجة بتتحفظ وبتتعرض في شاشة الأذان.
+    try {
+      final result = await ref
+          .read(adhanSchedulerProvider)
+          .reschedule(settings: state, days: days);
+      ref.read(adhanScheduleStatusProvider.notifier).set(result);
+    } catch (error) {
+      ref
+          .read(adhanScheduleStatusProvider.notifier)
+          .set(
+            AdhanScheduleResult(
+              scheduled: 0,
+              inexact: 0,
+              failed: 1,
+              error: error.toString(),
+              at: DateTime.now(),
+            ),
+          );
+    }
   }
 
   String _signatureOf(List<PrayerDay> days, AdhanSettings settings) {
@@ -103,6 +142,9 @@ class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
         .join(';');
     return '$times|${jsonEncode(settings.toJson())}';
   }
+
+  /// إعادة الجدولة على طول — بعد ما يرجع من إعدادات النظام مثلًا.
+  Future<void> rescheduleNow() => _reschedule(force: true);
 
   /// تأكيد إذن الإشعارات (وإذن المنبهات الدقيقة لو فيه صوت).
   /// بيرجع false لو إذن الإشعارات مرفوض.

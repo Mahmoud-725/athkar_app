@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:athkar_app/core/theme/app_theme.dart';
 import 'package:athkar_app/features/adhan/adhan_settings_page.dart';
+import 'package:athkar_app/features/adhan/data/adhan_scheduler.dart';
 import 'package:athkar_app/features/adhan/domain/adhan_settings.dart';
 import 'package:athkar_app/features/adhan/providers/adhan_providers.dart';
 import 'package:athkar_app/features/prayer/domain/prayer_models.dart';
@@ -38,7 +39,20 @@ class _EnabledAdhanSettings extends AdhanSettingsNotifier {
       );
 }
 
-Widget _harness(ThemeData theme, {bool enabled = false}) {
+class _FixedStatus extends AdhanScheduleStatusNotifier {
+  _FixedStatus(this.result);
+
+  final AdhanScheduleResult? result;
+
+  @override
+  AdhanScheduleResult? build() => result;
+}
+
+Widget _harness(
+  ThemeData theme, {
+  bool enabled = false,
+  AdhanScheduleResult? status,
+}) {
   return ProviderScope(
     overrides: [
       clockProvider.overrideWith((ref) => Stream<DateTime>.value(_fixedNow)),
@@ -49,6 +63,8 @@ Widget _harness(ThemeData theme, {bool enabled = false}) {
       adhanSettingsProvider.overrideWith(
         enabled ? _EnabledAdhanSettings.new : _FixedAdhanSettings.new,
       ),
+      if (status != null)
+        adhanScheduleStatusProvider.overrideWith(() => _FixedStatus(status)),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -69,9 +85,10 @@ void main() {
     ThemeData theme,
     String name, {
     bool enabled = false,
+    AdhanScheduleResult? status,
   }) async {
     setPhoneSurface(tester);
-    await tester.pumpWidget(_harness(theme, enabled: enabled));
+    await tester.pumpWidget(_harness(theme, enabled: enabled, status: status));
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(MaterialApp),
@@ -89,5 +106,53 @@ void main() {
 
   testWidgets('adhan settings enabled light', (tester) async {
     await shoot(tester, AppTheme.light, 'adhan_enabled_light', enabled: true);
+  });
+
+  testWidgets('adhan schedule ok light', (tester) async {
+    await shoot(
+      tester,
+      AppTheme.light,
+      'adhan_schedule_ok_light',
+      enabled: true,
+      status: AdhanScheduleResult(
+        scheduled: 5,
+        inexact: 0,
+        failed: 0,
+        firstWhen: DateTime(2026, 12, 17, 16, 58),
+        at: DateTime(2026, 12, 17, 15, 30),
+      ),
+    );
+  });
+
+  testWidgets('adhan schedule problem light', (tester) async {
+    await shoot(
+      tester,
+      AppTheme.light,
+      'adhan_schedule_problem_light',
+      enabled: true,
+      status: AdhanScheduleResult(
+        scheduled: 0,
+        inexact: 0,
+        failed: 5,
+        error: 'exact_alarms_not_permitted',
+        at: DateTime(2026, 12, 17, 15, 30),
+      ),
+    );
+  });
+
+  testWidgets('adhan schedule problem dark', (tester) async {
+    await shoot(
+      tester,
+      AppTheme.dark,
+      'adhan_schedule_problem_dark',
+      enabled: true,
+      status: AdhanScheduleResult(
+        scheduled: 0,
+        inexact: 0,
+        failed: 5,
+        error: 'exact_alarms_not_permitted',
+        at: DateTime(2026, 12, 17, 15, 30),
+      ),
+    );
   });
 }
