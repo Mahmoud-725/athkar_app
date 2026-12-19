@@ -42,7 +42,10 @@ Future<void> adhanBootReschedule() async {
         );
       }
     }
-    if (location == null) return;
+    // مفيش مكان محفوظ خالص: بنكمل بالقاهرة (نفس الاحتياطي اللي الشاشة
+    // بتعرضه) بدل ما نرجع من غير ما نسجّل أي منبه — ده كان بيخلي التطبيق
+    // ما يذّنش خالص بعد التحديث لو الموقع ما اتحفظش.
+    location ??= AppLocation.cairoFallback;
 
     final calcRaw = prefs.getString('prayer.calculation');
     final calc = calcRaw == null

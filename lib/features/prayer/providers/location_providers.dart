@@ -67,32 +67,52 @@ class AppLocationNotifier extends Notifier<AsyncValue<AppLocation>> {
       if (permission == LocationPermissionState.granted) {
         final last = await Geolocator.getLastKnownPosition();
         if (last != null) {
-          state = AsyncValue<AppLocation>.data(
-            await _fromPosition(last, LocationSource.lastKnown),
-          );
+          final location = await _fromPosition(last, LocationSource.lastKnown);
+          state = AsyncValue<AppLocation>.data(location);
+          // بنحفظه عشان إعادة الجدولة بعد الريستارت أو التحديث تلاقي مكان.
+          await _saveLastKnown(location);
+        } else {
+          // مفيش آخر موقع معروف: بنحط الاحتياطي على طول بدل ما نسيب
+          // الحالة «بتحمّل» للأبد لو قراءة الجهاز فشلت (مكان مقفول،
+          // مفيش إشارة، أو timeout). القراءة الأدق بتيجي بعدين وتغيّره.
+          state = AsyncValue<AppLocation>.data(await _fallbackLocation(prefs));
         }
         // قراءة أدق في الخلفية بعد أول عرض.
         unawaited(_readDevicePosition());
-        if (last != null) return;
         return;
       }
 
       // الإذن مش ممنوح: آخر موقع معروف محفوظ، وإلا القاهرة.
-      final savedRaw = prefs.getString(_lastKnownKey);
-      if (savedRaw != null) {
+      state = AsyncValue<AppLocation>.data(await _fallbackLocation(prefs));
+    } catch (_) {
+      state = const AsyncValue<AppLocation>.data(AppLocation.cairoFallback);
+    }
+  }
+
+  /// آخر موقع محفوظ، وإلا القاهرة. عمرها ما بترجع null.
+  Future<AppLocation> _fallbackLocation(SharedPreferences prefs) async {
+    final savedRaw = prefs.getString(_lastKnownKey);
+    if (savedRaw != null) {
+      try {
         final saved = AppLocation.fromJson(
           jsonDecode(savedRaw) as Map<String, dynamic>,
         );
         if (saved != null) {
-          state = AsyncValue<AppLocation>.data(
-            saved.copyWith(source: LocationSource.lastKnown),
-          );
-          return;
+          return saved.copyWith(source: LocationSource.lastKnown);
         }
+      } catch (_) {
+        // المحفوظ تالف: بنكمل بالاحتياطي.
       }
-      state = const AsyncValue<AppLocation>.data(AppLocation.cairoFallback);
+    }
+    return AppLocation.cairoFallback;
+  }
+
+  Future<void> _saveLastKnown(AppLocation location) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_lastKnownKey, jsonEncode(location.toJson()));
     } catch (_) {
-      state = const AsyncValue<AppLocation>.data(AppLocation.cairoFallback);
+      // مش مشكلة: الجلسة الحالية شغالة، وإعادة الجدولة هتحسب من جديد.
     }
   }
 
@@ -142,10 +162,18 @@ class AppLocationNotifier extends Notifier<AsyncValue<AppLocation>> {
       );
       final location = await _fromPosition(position, LocationSource.device);
       state = AsyncValue<AppLocation>.data(location);
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_lastKnownKey, jsonEncode(location.toJson()));
+      await _saveLastKnown(location);
     } catch (_) {
-      // فشل قراءة الموقع مش بيوقف التطبيق؛ بيفضل آخر مكان معروف.
+      // فشل قراءة الموقع مش بيوقف التطبيق؛ بيفضل آخر مكان معروف. ولو مفيش
+      // أي مكان محسوب لحد الآن، بنحط الاحتياطي عشان الواجهة ما تفضلش معلّقة.
+      if (!state.hasValue) {
+        try {
+          final prefs = await SharedPreferences.getInstance();
+          state = AsyncValue<AppLocation>.data(await _fallbackLocation(prefs));
+        } catch (_) {
+          state = const AsyncValue<AppLocation>.data(AppLocation.cairoFallback);
+        }
+      }
     }
   }
 
