@@ -1,9 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_spacing.dart';
 
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_typography.dart';
+import '../../core/utils/arabic_digits.dart';
 import 'domain/dhikr.dart';
 import 'painters/dots_background_painter.dart';
 import 'providers/adhkar_providers.dart';
@@ -16,7 +18,6 @@ class AdhkarPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = Theme.of(context).extension<AppPalette>()!;
-    final text = Theme.of(context).textTheme;
     final period = ref.watch(adhkarPeriodProvider);
     final collectionAsync = ref.watch(adhkarCollectionProvider(period));
 
@@ -73,12 +74,6 @@ class AdhkarPage extends ConsumerWidget {
                           _DhikrCard(dhikr: dhikr, palette: palette),
                           const SizedBox(height: 12),
                         ],
-                        Text(
-                          'المصدر: حصن المسلم — النصوص والتكرار والمراجع منقولة بالحرف.',
-                          style: text.bodySmall?.copyWith(
-                            color: palette.textMuted,
-                          ),
-                        ),
                       ],
                     );
                   },
@@ -172,7 +167,8 @@ class _ProgressCard extends ConsumerWidget {
           Row(
             children: <Widget>[
               Text(
-                '${progress.done} من ${progress.total}',
+                '${ArabicDigits.format('${progress.done}')} من '
+                '${ArabicDigits.format('${progress.total}')}',
                 style: text.titleMedium,
               ),
               const Spacer(),
@@ -210,106 +206,121 @@ class _DhikrCard extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final count = ref.watch(dhikrCountsProvider)[dhikr.id] ?? 0;
     final finished = count >= dhikr.repeat;
+    final notifier = ref.read(dhikrCountsProvider.notifier);
 
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: palette.card,
+    return Material(
+      color: palette.card,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        // كل ضغطة على الكارت بتزوّد العدّاد واحد لحد ما يوصل للعدد.
+        onTap: finished
+            ? null
+            : () {
+                final wasFinished = count >= dhikr.repeat;
+                notifier.increment(dhikr.id, dhikr.repeat);
+                if (!wasFinished && count + 1 >= dhikr.repeat) {
+                  // اهتزاز خفيف لما العدّاد يكمل.
+                  HapticFeedback.mediumImpact();
+                }
+              },
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: finished ? palette.gold : palette.outline),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            dhikr.text,
-            style: text.bodyLarge?.copyWith(
-              fontFamily: AppTypography.adhkar,
-              height: 2,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: finished ? palette.gold : palette.outline,
             ),
-            textAlign: TextAlign.right,
           ),
-          if (dhikr.fadl.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 12),
-            _FadlBox(fadl: dhikr.fadl, palette: palette),
-          ],
-          if (dhikr.reference.isNotEmpty) ...<Widget>[
-            const SizedBox(height: 10),
-            Text(
-              dhikr.reference,
-              style: text.bodySmall?.copyWith(color: palette.textMuted),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: <Widget>[
               Text(
-                '$count / ${dhikr.repeat}',
-                textDirection: TextDirection.ltr,
-                style: text.labelLarge,
-              ),
-              const Spacer(),
-              FilledButton(
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(72, 40),
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                dhikr.text,
+                style: text.bodyLarge?.copyWith(
+                  fontFamily: AppTypography.adhkar,
+                  height: 2,
                 ),
-                onPressed: finished
-                    ? () => ref
-                          .read(dhikrCountsProvider.notifier)
-                          .reset(dhikr.id)
-                    : () => ref
-                          .read(dhikrCountsProvider.notifier)
-                          .increment(dhikr.id, dhikr.repeat),
-                child: Text(finished ? 'أعد' : 'تم'),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
+              // تحت النص: الدايرة على اليمين وأيقونة الإعادة على الشمال.
+              Row(
+                children: <Widget>[
+                  DhikrCounterCircle(
+                    count: count,
+                    repeat: dhikr.repeat,
+                    palette: palette,
+                    size: 38,
+                  ),
+                  const Spacer(),
+                  Opacity(
+                    opacity: 0.45,
+                    child: IconButton(
+                      tooltip: 'إعادة',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => notifier.reset(dhikr.id),
+                      icon: Icon(
+                        Icons.refresh,
+                        size: 19,
+                        color: palette.textMuted,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// صندوق الفضل: خلفية خفيفة بلون النحاسي وحد رفيع، عشان يبان كملاحظة
-/// مش كجزء من نص الذكر.
-class _FadlBox extends StatelessWidget {
-  const _FadlBox({required this.fadl, required this.palette});
+/// عدّاد الذكر: دايرة فيها الحالي/العدد، وبتتحول لدايرة فيها ✓ لما يكتمل.
+class DhikrCounterCircle extends StatelessWidget {
+  const DhikrCounterCircle({
+    super.key,
+    required this.count,
+    required this.repeat,
+    required this.palette,
+    this.size = 46,
+  });
 
-  final String fadl;
+  final int count;
+  final int repeat;
   final AppPalette palette;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final finished = count >= repeat;
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.sm),
+      width: size,
+      height: size,
+      alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: palette.gold.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.gold.withValues(alpha: 0.22)),
+        shape: BoxShape.circle,
+        color: finished
+            ? palette.gold.withValues(alpha: 0.16)
+            : palette.goldCapsule,
+        border: Border.all(
+          color: finished ? palette.gold : palette.outline,
+          width: finished ? 1.4 : 1,
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: <Widget>[
-          Text(
-            'الفضل',
-            style: text.labelSmall?.copyWith(
-              color: palette.gold,
-              fontWeight: FontWeight.w600,
+      child: finished
+          ? Icon(Icons.check, size: size * 0.5, color: palette.gold)
+          : Text(
+              '${ArabicDigits.format('$count')}/'
+              '${ArabicDigits.format('$repeat')}',
+              style: text.labelMedium?.copyWith(fontWeight: FontWeight.w700),
             ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            fadl,
-            style: text.bodySmall?.copyWith(color: palette.textMuted, height: 1.7),
-          ),
-        ],
-      ),
     );
   }
 }
+
 
 class _EmptyCard extends StatelessWidget {
   const _EmptyCard({required this.palette});

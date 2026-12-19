@@ -5,16 +5,15 @@ import '../../../core/notifications/local_notifications.dart';
 import '../../../core/system/audio_channel.dart';
 import '../../prayer/domain/prayer_models.dart';
 import '../domain/adhan_settings.dart';
+import '../domain/adhan_plan.dart';
+import '../domain/adhan_sound.dart';
 
-/// جدولة إشعارات الأذان لكل صلاة.
+/// جدولة إشعارات الأذان لكل صلاة على مواقيتها الحقيقية.
 ///
-/// الإشعارات بتتجدول بنفس وقت الصلاة المحلي كل يوم
-/// (matchDateTimeComponents: time) فمش محتاج إعادة جدولة يومية.
+/// بنجدول أفق من الأيام (كل صلاة منبه لوحده بوقتها)، وبنعيد الجدولة عند فتح
+/// التطبيق وعند تغيّر اليوم أو الإعدادات.
 class AdhanScheduler {
   AdhanScheduler();
-
-  static const int _baseId = 2000;
-  static const int _preBaseId = 2100;
 
   FlutterLocalNotificationsPlugin? _plugin;
 
@@ -40,61 +39,66 @@ class AdhanScheduler {
   /// هل الإشعارات مفتوحة من إعدادات النظام؟
   Future<bool> notificationsEnabled() => notificationsAreEnabled();
 
-  /// بيمسح كل إشعارات الأذان المجدولة.
+  /// بيمسح كل إشعارات الأذان المجدولة (كل أيام الأفق).
   Future<void> cancelAll() async {
     final plugin = await _ensure();
-    for (final slot in AdhanSettings.prayers) {
-      await plugin.cancel(id: _baseId + slot.index);
-      await plugin.cancel(id: _preBaseId + slot.index);
+    for (var d = 0; d < kAdhanHorizonDays; d++) {
+      for (final slot in AdhanSettings.prayers) {
+        await plugin.cancel(id: adhanAlarmId(d, slot));
+        await plugin.cancel(id: adhanPreAlarmId(d, slot));
+      }
     }
   }
 
-  /// بيعيد جدولة كل الصلوات المفعّلة على مواقيت [day].
+  /// بيجدول الأذان على مواقيت الأيام [days] الحقيقية.
+  ///
+  /// كل صلاة إشعار لوحده بوقتها بالظبط — مش منبه متكرر على نفس الساعة كل
+  /// يوم — لأن المواقيت بتتغير يوم بيوم. والقائمة نفسها بتتخطى أي وقت عدّى
+  /// (شوف [planAdhanAlarms])، فمستحيل يتسجل منبه وقته فات.
   Future<void> reschedule({
     required AdhanSettings settings,
-    required PrayerDay day,
+    required List<PrayerDay> days,
     bool exact = true,
   }) async {
     final plugin = await _ensure();
     await cancelAll();
 
+    final alarms = planAdhanAlarms(
+      days: days,
+      settings: settings,
+      now: DateTime.now(),
+    );
+    if (alarms.isEmpty) return;
+
     final sound = await _notificationSound(settings);
     final channelId = _channelIdFor(settings);
 
-    for (final slot in AdhanSettings.prayers) {
-      final alert = settings.alertFor(slot);
-      if (alert.mode == AdhanMode.off) continue;
-      final time = day.timeOf(slot);
-      if (time == null) continue;
+    for (final alarm in alarms) {
+      final when = tz.TZDateTime.from(alarm.when, tz.local);
+      // حماية تانية قبل التسجيل: لو الوقت عدّى في نفس اللحظة، منسجلهوش.
+      if (!when.isAfter(tz.TZDateTime.now(tz.local))) continue;
 
       await plugin.zonedSchedule(
-        id: _baseId + slot.index,
-        title: 'حان الآن وقت صلاة ${slot.arabicName}',
-        body: 'الله أكبر',
-        scheduledDate: _at(time),
-        notificationDetails: _detailsFor(alert, sound, channelId),
+        id: alarm.id,
+        title: alarm.isPre
+            ? 'باقي ${alarm.preMinutes} دقيقة على ${alarm.slot.arabicName}'
+            : 'حان الآن وقت صلاة ${alarm.slot.arabicName}',
+        body: alarm.isPre ? 'استعد للصلاة' : 'الله أكبر',
+        scheduledDate: when,
+        notificationDetails: alarm.isPre
+            ? _silentDetails()
+            : _detailsFor(
+                settings.alertFor(alarm.slot),
+                sound,
+                channelId,
+              ),
         androidScheduleMode: exact
             ? AndroidScheduleMode.exactAllowWhileIdle
             : AndroidScheduleMode.inexactAllowWhileIdle,
-        matchDateTimeComponents: DateTimeComponents.time,
-        payload: 'adhan:${slot.name}',
+        payload: alarm.isPre
+            ? 'adhan-pre:${alarm.slot.name}'
+            : 'adhan:${alarm.slot.name}',
       );
-
-      if (alert.preMinutes > 0) {
-        final pre = time.subtract(Duration(minutes: alert.preMinutes));
-        await plugin.zonedSchedule(
-          id: _preBaseId + slot.index,
-          title: 'باقي ${alert.preMinutes} دقيقة على ${slot.arabicName}',
-          body: 'استعد للصلاة',
-          scheduledDate: _at(pre),
-          notificationDetails: _silentDetails(),
-          androidScheduleMode: exact
-              ? AndroidScheduleMode.exactAllowWhileIdle
-              : AndroidScheduleMode.inexactAllowWhileIdle,
-          matchDateTimeComponents: DateTimeComponents.time,
-          payload: 'adhan-pre:${slot.name}',
-        );
-      }
     }
   }
 
@@ -116,15 +120,21 @@ class AdhanScheduler {
   ) async {
     final sound = settings.sound;
     if (!sound.isCustom) {
-      return RawResourceAndroidNotificationSound(sound.rawName ?? 'adhan');
+      return RawResourceAndroidNotificationSound(
+        sound.rawName ?? AdhanSound.defaultSound.rawName ?? '',
+      );
     }
     final path = settings.customSoundPath;
     if (path == null || path.isEmpty) {
-      return const RawResourceAndroidNotificationSound('adhan');
+      return RawResourceAndroidNotificationSound(
+        AdhanSound.defaultSound.rawName ?? '',
+      );
     }
     final uri = await soundContentUri(path);
     if (uri == null) {
-      return const RawResourceAndroidNotificationSound('adhan');
+      return RawResourceAndroidNotificationSound(
+        AdhanSound.defaultSound.rawName ?? '',
+      );
     }
     return UriAndroidNotificationSound(uri);
   }
@@ -160,6 +170,4 @@ class AdhanScheduler {
       playSound: false,
     ),
   );
-
-  tz.TZDateTime _at(DateTime time) => nextInstanceOf(time.hour, time.minute);
 }

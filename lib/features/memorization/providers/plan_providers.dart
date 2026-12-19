@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -78,9 +79,10 @@ class PlanNotifier extends AsyncNotifier<MemorizationState> {
   Future<void> startPlan(MemorizationPlan plan) async {
     final current = state.value ?? const MemorizationState();
     final engine = _engine;
-    final archive = <ArchivedPlan>[];
+    var archive = current.archive;
     if (current.plan.active && engine != null) {
-      archive.add(
+      archive = _pushArchive(
+        archive,
         ArchivedPlan(
           date: _today,
           done: engine.cntDone(current.plan, current.log),
@@ -89,7 +91,6 @@ class PlanNotifier extends AsyncNotifier<MemorizationState> {
         ),
       );
     }
-    archive.addAll(current.archive);
     final next = MemorizationState(
       plan: plan.copyWith(
         active: true,
@@ -99,10 +100,29 @@ class PlanNotifier extends AsyncNotifier<MemorizationState> {
         missedAsked: false,
       ),
       log: <String, DayLog>{},
-      archive: archive.take(20).toList(),
+      archive: archive,
     );
     await _commit(next, requestPermission: true);
   }
+
+  /// بيحط سجل جديد في أول الأرشيف، ويشيل أي نسخة مطابقة له.
+  ///
+  /// المطابقة = نفس الخطة بنفس يوم الأرشفة، فالضغط المتكرر مابيضيفش نسخ زيادة.
+  static List<ArchivedPlan> _pushArchive(
+    List<ArchivedPlan> archive,
+    ArchivedPlan entry,
+  ) {
+    final key = _archiveKey(entry);
+    final kept = <ArchivedPlan>[entry];
+    for (final item in archive) {
+      if (_archiveKey(item) == key) continue;
+      kept.add(item);
+    }
+    return kept.take(20).toList();
+  }
+
+  static String _archiveKey(ArchivedPlan entry) =>
+      '${jsonEncode(entry.plan.toJson())}|${entry.date}';
 
   /// تعديل الخطة الحالية (pzSave مع تعديل).
   ///
@@ -250,6 +270,15 @@ class PlanNotifier extends AsyncNotifier<MemorizationState> {
     await _commit(next);
   }
 
+  /// مسح خطة من الأرشيف (azplans1 بس). الخطة الشغالة مش بتتلمس.
+  Future<void> deleteArchiveAt(int index) async {
+    final current = state.value;
+    if (current == null) return;
+    if (index < 0 || index >= current.archive.length) return;
+    final archive = <ArchivedPlan>[...current.archive]..removeAt(index);
+    await _commit(current.copyWith(archive: archive));
+  }
+
   /// استرجاع خطة من الأرشيف (والحالية بتتحفظ مكانها).
   Future<void> restoreFromArchive(int index) async {
     final current = state.value;
@@ -258,9 +287,10 @@ class PlanNotifier extends AsyncNotifier<MemorizationState> {
     if (index < 0 || index >= current.archive.length) return;
     final archive = <ArchivedPlan>[...current.archive];
     final entry = archive.removeAt(index);
+    var nextArchive = archive;
     if (current.plan.active) {
-      archive.insert(
-        0,
+      nextArchive = _pushArchive(
+        archive,
         ArchivedPlan(
           date: _today,
           done: engine.cntDone(current.plan, current.log),
@@ -273,7 +303,7 @@ class PlanNotifier extends AsyncNotifier<MemorizationState> {
       MemorizationState(
         plan: entry.plan.copyWith(active: true, missedAsked: true),
         log: const <String, DayLog>{},
-        archive: archive.take(20).toList(),
+        archive: nextArchive,
       ),
       requestPermission: true,
     );

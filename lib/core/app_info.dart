@@ -2,7 +2,7 @@
 ///
 /// الإصدار ورقم البناء بيتقروا وقت التشغيل من الحزمة نفسها
 /// (`packageInfoProvider`)، مش مكتوبين باليد هنا.
-const String kAppName = 'أذكار';
+const String kAppName = 'رفيق';
 
 class DataSource {
   const DataSource({
@@ -30,11 +30,10 @@ const List<DataSource> kDataSources = <DataSource>[
   DataSource(
     title: 'أصوات الأذان',
     description:
-        'تلات تسجيلات أذان من Wikimedia Commons: Aaqib Azeez (رافع: Atcovi)، '
-        'Adam-synagda، وAishatu98. التسجيلات من مصادر حرة، والتطبيق بيسمح '
-        'كمان باختيار ملف صوت من جهازك.',
-    license: 'CC0 1.0 (Public Domain Dedication)',
-    url: 'https://commons.wikimedia.org/wiki/Category:Adhan',
+        'تلات تسجيلات أذان مدمجة: أذان مصر، أذان القدس، والأذان المكي. '
+        'التطبيق بيسمح كمان باختيار ملف صوت من جهازك.',
+    license: 'ملفات مدمجة في التطبيق',
+    url: '',
   ),
   DataSource(
     title: 'حساب مواقيت الصلاة والقبلة',

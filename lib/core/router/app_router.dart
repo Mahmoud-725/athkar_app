@@ -31,7 +31,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                 path: '/home',
                 builder: (context, state) => HomePage(
                   onOpenMemorization: () => context.go('/memorization'),
-                  onOpenSetup: () => context.go('/memorization/setup'),
                 ),
                 routes: <RouteBase>[
                   GoRoute(

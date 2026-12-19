@@ -5,4 +5,4 @@
   السطر ده بيمنع شيلها.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/adhan,@raw/adhan_beautiful,@raw/adhan_short" />
+    tools:keep="@raw/adhan_misr,@raw/adhan_quds,@raw/adhan_makki" />

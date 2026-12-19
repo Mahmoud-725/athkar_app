@@ -63,6 +63,7 @@ class _PlanSetupViewState extends ConsumerState<PlanSetupView> {
   bool _usePage = false;
   String _date = '';
   bool _initialized = false;
+  bool _saving = false;
   int? _keepVerse;
 
   @override
@@ -468,6 +469,7 @@ class _PlanSetupViewState extends ConsumerState<PlanSetupView> {
             ],
           ),
         ),
+        const SizedBox(height: AppSpacing.sm),
         PlanCard(
           child: _dropdown<MissedPolicy>(
             label: 'لو فات يوم',
@@ -602,14 +604,14 @@ class _PlanSetupViewState extends ConsumerState<PlanSetupView> {
         ),
         const SizedBox(height: 16),
         FilledButton(
-          onPressed: () => _save(derived),
+          onPressed: _saving ? null : () => _save(derived),
           child: Text(widget.isEdit && state.plan.active ? 'حفظ التعديلات' : 'ابدأ الخطة'),
         ),
         if (widget.isEdit && state.plan.active) ...<Widget>[
           const SizedBox(height: 10),
           OutlinedButton(
-            onPressed: () => _endPlan(),
-            child: const Text('إنهاء الخطة'),
+            onPressed: _saving ? null : () => _endPlan(),
+            child: const Text('حذف الخطة'),
           ),
         ],
         const SizedBox(height: 10),
@@ -623,36 +625,45 @@ class _PlanSetupViewState extends ConsumerState<PlanSetupView> {
   }
 
   Future<void> _save(MemorizationPlan plan) async {
+    if (_saving) return;
+    setState(() => _saving = true);
     final notifier = ref.read(planProvider.notifier);
-    if (widget.isEdit) {
-      await notifier.editPlan(plan, keepVerse: _keepVerse);
-    } else {
-      await notifier.startPlan(plan);
+    final editing = widget.isEdit;
+    try {
+      if (editing) {
+        await notifier.editPlan(plan, keepVerse: _keepVerse);
+      } else {
+        await notifier.startPlan(plan);
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
     }
     if (!mounted) return;
-    if (widget.isEdit && context.canPop()) {
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (editing) {
+      if (context.canPop()) context.pop();
+      messenger?.showSnackBar(
+        const SnackBar(content: Text('تم حفظ التعديلات')),
+      );
+      return;
+    }
+    // خطة جديدة: نروح لشاشة الخطة ونأكد للمستخدم إن الحفظ حصل.
+    messenger?.showSnackBar(
+      const SnackBar(content: Text('تم بدء الخطة')),
+    );
+    if (context.canPop()) {
       context.pop();
+    } else {
+      context.go('/memorization');
     }
   }
 
   Future<void> _endPlan() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: const Text('تنهي الخطة؟ سيُحذف سجل ما أتممته.'),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('رجوع'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('إنهاء'),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDeletePlan(
+      context,
+      message: 'هيتشال تقدمك في الخطة وسجل الأيام اللي أتممتها. مفيش رجوع.',
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     await ref.read(planProvider.notifier).endPlan();
     if (!mounted) return;
     if (context.canPop()) context.pop();
@@ -783,7 +794,8 @@ class _PlanSetupViewState extends ConsumerState<PlanSetupView> {
                       for (var s = 0; s < 114; s++)
                         PickerOption<int>(
                           value: s,
-                          label: '${s + 1}. ${index.suraName(s)}',
+                          label:
+                              '${PlanText.ad('${s + 1}')}. ${index.suraName(s)}',
                           search: '${s + 1}',
                         ),
                     ],

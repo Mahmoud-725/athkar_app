@@ -8,12 +8,19 @@ import '../../../core/utils/arabic_digits.dart';
 import '../../../core/utils/date_text.dart';
 import '../../prayer/domain/prayer_models.dart';
 import '../../prayer/providers/prayer_providers.dart';
-import '../painters/sun_arc_painter.dart';
 
-/// كارت الهيرو العائم: الصلاة القادمة، وقتها، العد التنازلي، وقوس الشمس
-/// بين الظهر والمغرب.
+/// كارت الهيرو العائم: صف تواريخ (هجري يمين، ميلادي شمال)، الصلاة القادمة
+/// ووقتها، العد التنازلي، وخط زمني للصلوات الخمس.
 class HeroPrayerCard extends ConsumerWidget {
   const HeroPrayerCard({super.key});
+
+  static const List<PrayerSlot> _slots = <PrayerSlot>[
+    PrayerSlot.fajr,
+    PrayerSlot.dhuhr,
+    PrayerSlot.asr,
+    PrayerSlot.maghrib,
+    PrayerSlot.isha,
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -23,20 +30,9 @@ class HeroPrayerCard extends ConsumerWidget {
     final day = ref.watch(prayerDayProvider);
     final now = ref.watch(clockProvider).value ?? DateTime.now();
 
-    final dhuhr = day?.timeOf(PrayerSlot.dhuhr);
-    final maghrib = day?.timeOf(PrayerSlot.maghrib);
-
-    // نافذة القوس (دلوقتي الظهر → المغرب، وقابلة للتغيير من مكان واحد).
-    final window = sunArcWindowFor(dhuhr: dhuhr, maghrib: maghrib);
-    final sunProgress = SunArcPainter.progressFor(
-      now: now,
-      dhuhr: window.start,
-      maghrib: window.end,
-    );
-
     final heroInk = tokens.heroText;
-    final mutedInk = heroInk.withValues(alpha: 0.75);
-    final softInk = heroInk.withValues(alpha: 0.8);
+    final mutedInk = heroInk.withValues(alpha: 0.72);
+    final softInk = heroInk.withValues(alpha: 0.82);
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
@@ -50,7 +46,6 @@ class HeroPrayerCard extends ConsumerWidget {
           borderRadius: BorderRadius.circular(AppRadius.heroCard),
           child: Stack(
             children: <Widget>[
-              // توهج ذهبي خافت في الزاوية العلوية.
               Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(gradient: tokens.heroGlow),
@@ -61,11 +56,28 @@ class HeroPrayerCard extends ConsumerWidget {
                   AppSpacing.xl,
                   AppSpacing.lg,
                   AppSpacing.xl,
-                  AppSpacing.sm,
+                  AppSpacing.lg,
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
+                    // صف التواريخ: الهجري يمين والميلادي شمال.
+                    Row(
+                      children: <Widget>[
+                        Text(
+                          DateText.hijri(now),
+                          style: text.labelMedium?.copyWith(color: mutedInk),
+                        ),
+                        const Spacer(),
+                        Text(
+                          DateText.gregorian(now),
+                          style: text.labelMedium?.copyWith(color: mutedInk),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    _Hairline(ink: heroInk),
+                    const SizedBox(height: AppSpacing.sm),
                     Text(
                       'الصلاة القادمة',
                       style: text.labelMedium?.copyWith(color: mutedInk),
@@ -74,15 +86,10 @@ class HeroPrayerCard extends ConsumerWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: <Widget>[
-                        Flexible(
-                          child: Text(
-                            next?.slot.arabicName ?? '—',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTypography.heroPrayer(color: heroInk),
-                          ),
+                        Text(
+                          next?.slot.arabicName ?? '—',
+                          style: AppTypography.heroPrayer(color: heroInk),
                         ),
-                        const SizedBox(width: AppSpacing.sm),
                         const Spacer(),
                         Text(
                           next == null
@@ -101,43 +108,24 @@ class HeroPrayerCard extends ConsumerWidget {
                             ),
                       style: text.bodySmall?.copyWith(color: softInk),
                     ),
-                    const SizedBox(height: AppSpacing.md),
-                    Semantics(
-                      label: 'مسار الشمس بين الظهر والمغرب',
-                      child: SizedBox(
-                        height: 62,
-                        child: CustomPaint(
-                          size: Size.infinite,
-                          painter: SunArcPainter(
-                            progress: sunProgress,
-                            arcColor: heroInk.withValues(alpha: 0.28),
-                            elapsedColor: tokens.sunArcElapsed,
-                            sunColor: tokens.sunDot,
-                            horizonColor: heroInk.withValues(alpha: 0.35),
+                    const SizedBox(height: AppSpacing.sm),
+                    _Hairline(ink: heroInk),
+                    const SizedBox(height: AppSpacing.sm),
+                    // الصلوات الخمسة في سطر واحد بعرض الكارت: الاسم فوق والوقت تحته.
+                    Row(
+                      children: <Widget>[
+                        for (final slot in _slots)
+                          Expanded(
+                            child: _PrayerColumn(
+                              slot: slot,
+                              time: day?.timeOf(slot),
+                              isNext: next?.slot == slot,
+                              ink: heroInk,
+                              mutedInk: mutedInk,
+                              accent: tokens.sunArcElapsed,
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: <Widget>[
-                          // الظهر يمين (بداية القوس) والمغرب شمال (نهايته).
-                          Text(
-                            dhuhr == null
-                                ? '—'
-                                : ArabicDigits.format(DateText.time(dhuhr)),
-                            style: text.labelSmall?.copyWith(color: mutedInk),
-                          ),
-                          Text(
-                            maghrib == null
-                                ? '—'
-                                : ArabicDigits.format(DateText.time(maghrib)),
-                            style: text.labelSmall?.copyWith(color: mutedInk),
-                          ),
-                        ],
-                      ),
+                      ],
                     ),
                   ],
                 ),
@@ -146,6 +134,82 @@ class HeroPrayerCard extends ConsumerWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// خط فاصل رفيع جوه الكارت الداكن.
+class _Hairline extends StatelessWidget {
+  const _Hairline({required this.ink});
+
+  final Color ink;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(height: 1, color: ink.withValues(alpha: 0.16));
+  }
+}
+
+/// عمود صلاة في سطر المواقيت: الاسم فوق والوقت تحته.
+///
+/// القادمة بلون نحاسي ونص عريض، والباقي هادي.
+class _PrayerColumn extends StatelessWidget {
+  const _PrayerColumn({
+    required this.slot,
+    required this.time,
+    required this.isNext,
+    required this.ink,
+    required this.mutedInk,
+    required this.accent,
+  });
+
+  final PrayerSlot slot;
+  final DateTime? time;
+  final bool isNext;
+  final Color ink;
+  final Color mutedInk;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: <Widget>[
+        Text(
+          slot.arabicName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: text.labelMedium?.copyWith(
+            color: isNext ? accent : ink.withValues(alpha: 0.9),
+            fontWeight: isNext ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          time == null ? '—' : ArabicDigits.format(DateText.time(time!)),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: text.bodySmall?.copyWith(
+            color: isNext ? accent : mutedInk,
+            fontWeight: isNext ? FontWeight.w700 : FontWeight.w400,
+          ),
+        ),
+        const SizedBox(height: 4),
+        // نقطة نحاسية تحت الصلاة القادمة.
+        SizedBox(
+          height: 4,
+          child: isNext
+              ? Container(
+                  width: 4,
+                  height: 4,
+                  decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                )
+              : null,
+        ),
+      ],
     );
   }
 }

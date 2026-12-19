@@ -25,24 +25,35 @@ class AdhanSound {
 
   static const List<AdhanSound> bundled = <AdhanSound>[
     AdhanSound(
-      id: 'adhan',
-      title: 'أذان مختصر',
-      description: 'تسجيل Aaqib Azeez — 1:27 — CC0',
-      rawName: 'adhan',
+      id: 'misr',
+      title: 'أذان مصر',
+      description: 'تسجيل مصري — 3:21',
+      rawName: 'adhan_misr',
     ),
     AdhanSound(
-      id: 'beautiful',
-      title: 'أذان كامل',
-      description: 'تسجيل Adam-synagda — 2:34 — CC0',
-      rawName: 'adhan_beautiful',
+      id: 'quds',
+      title: 'أذان القدس',
+      description: 'تسجيل مقدسي — 3:02',
+      rawName: 'adhan_quds',
     ),
     AdhanSound(
-      id: 'short',
-      title: 'أذان قصير',
-      description: 'تسجيل Aishatu98 — 0:42 — CC0',
-      rawName: 'adhan_short',
+      id: 'makki',
+      title: 'الأذان المكي',
+      description: 'تسجيل مكي — 3:25',
+      rawName: 'adhan_makki',
     ),
   ];
+
+  /// الصوت الافتراضي: أول صوت مدمج (أذان مصر).
+  static AdhanSound get defaultSound => bundled.first;
+
+  /// معرّفات الأصوات القديمة (من إصدارات سابقة) بتتحوّل للصوت الافتراضي،
+  /// عشان إعدادات حد محدّثش التطبيق ما تبوظش.
+  static const Map<String, String> _legacyIds = <String, String>{
+    'adhan': 'misr',
+    'beautiful': 'quds',
+    'short': 'makki',
+  };
 
   static const AdhanSound custom = AdhanSound(
     id: customId,
@@ -51,9 +62,11 @@ class AdhanSound {
   );
 
   static AdhanSound byId(String id) {
+    final resolved = _legacyIds[id] ?? id;
     for (final sound in bundled) {
-      if (sound.id == id) return sound;
+      if (sound.id == resolved) return sound;
     }
-    return custom;
+    if (resolved == customId) return custom;
+    return defaultSound;
   }
 }

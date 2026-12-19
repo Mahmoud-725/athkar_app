@@ -72,14 +72,16 @@ class AboutPage extends ConsumerWidget {
                     source.license,
                     style: text.labelSmall?.copyWith(color: palette.gold),
                   ),
-                  const SizedBox(height: 2),
-                  SelectableText(
-                    source.url,
-                    textDirection: TextDirection.ltr,
-                    style: text.labelSmall?.copyWith(
-                      color: palette.textMuted,
+                  if (source.url.isNotEmpty) ...<Widget>[
+                    const SizedBox(height: 2),
+                    SelectableText(
+                      source.url,
+                      textDirection: TextDirection.ltr,
+                      style: text.labelSmall?.copyWith(
+                        color: palette.textMuted,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),

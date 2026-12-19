@@ -15,7 +15,7 @@ final adhanSchedulerProvider = Provider<AdhanScheduler>(
 
 /// إعدادات الأذان لكل صلاة + إعادة الجدولة عند أي تغيير.
 class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
-  static const String _key = 'adhan.settings';
+  static const String _key = AdhanSettings.prefsKey;
 
   /// آخر بصمة اتجدولت على أساسها، عشان ما نعيدش الجدولة لو النتيجة نفسها.
   String? _lastSignature;
@@ -38,11 +38,10 @@ class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
     _lastSignature = null;
     _loading = _restore();
     // إعادة الجدولة بتتحرك بس لما المواقيت أو الإعدادات تتغير فعلًا.
-    ref.listen<PrayerDay?>(
-      prayerDayProvider,
+    ref.listen<List<PrayerDay>>(
+      prayerHorizonProvider,
       (previous, next) {
-        if (next == null) return;
-        if (next == previous) return;
+        if (next.isEmpty) return;
         _reschedule();
       },
     );
@@ -76,9 +75,9 @@ class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
   }
 
   Future<void> _reschedule({bool force = false}) async {
-    final day = ref.read(prayerDayProvider);
-    if (day == null) return;
-    final signature = _signatureOf(day, state);
+    final days = ref.read(prayerHorizonProvider);
+    if (days.isEmpty) return;
+    final signature = _signatureOf(days, state);
     if (!force && signature == _lastSignature) return;
     _lastSignature = signature;
     if (!state.anyEnabled) {
@@ -87,15 +86,22 @@ class AdhanSettingsNotifier extends Notifier<AdhanSettings> {
     }
     await ref.read(adhanSchedulerProvider).reschedule(
       settings: state,
-      day: day,
+      days: days,
     );
   }
 
-  String _signatureOf(PrayerDay day, AdhanSettings settings) {
-    final times = PrayerSlot.values
-        .map((slot) => '${slot.name}@${day.timeOf(slot)?.millisecondsSinceEpoch}')
-        .join(',');
-    return '${day.date.toIso8601String()}|$times|${jsonEncode(settings.toJson())}';
+  String _signatureOf(List<PrayerDay> days, AdhanSettings settings) {
+    final times = days
+        .map(
+          (day) => PrayerSlot.values
+              .map(
+                (slot) =>
+                    '${slot.name}@${day.timeOf(slot)?.millisecondsSinceEpoch}',
+              )
+              .join(','),
+        )
+        .join(';');
+    return '$times|${jsonEncode(settings.toJson())}';
   }
 
   /// تأكيد إذن الإشعارات (وإذن المنبهات الدقيقة لو فيه صوت).

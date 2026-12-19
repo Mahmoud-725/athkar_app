@@ -250,6 +250,34 @@ void main() {
     );
   });
 
+  /// وسط شاشة الإعداد: كارت «المراجعة اليومية» وكارت «لو فات يوم» والمسافة بينهم.
+  testWidgets('setup mid light', (tester) async {
+    await render(
+      tester,
+      name: 'mem_setup_mid_light',
+      child: Scaffold(
+        appBar: AppBar(title: const Text('إعداد الخطة')),
+        body: const PlanSetupView(),
+      ),
+      state: const MemorizationState(),
+      scrollBy: 760,
+    );
+  });
+
+  testWidgets('setup mid dark', (tester) async {
+    await render(
+      tester,
+      name: 'mem_setup_mid_dark',
+      child: Scaffold(
+        appBar: AppBar(title: const Text('إعداد الخطة')),
+        body: const PlanSetupView(),
+      ),
+      state: const MemorizationState(),
+      scrollBy: 760,
+      theme: AppTheme.dark,
+    );
+  });
+
   testWidgets('setup bottom light', (tester) async {
     await render(
       tester,
@@ -289,6 +317,7 @@ void main() {
     required String name,
     ThemeData? theme,
     String? query,
+    bool scrollEnd = false,
   }) async {
     const dpr = 3.0;
     tester.view.devicePixelRatio = dpr;
@@ -299,22 +328,52 @@ void main() {
       bottom: 48 * dpr,
     );
     addTearDown(tester.view.reset);
+    final themeData = theme ?? AppTheme.light;
     await tester.pumpWidget(
       _app(
-        Scaffold(
-          appBar: AppBar(
-            title: const Text('إعداد الخطة'),
-            leading: const PlanBackButton(fallbackLocation: '/memorization'),
-          ),
-          body: const PlanSetupView(),
+        Stack(
+          children: <Widget>[
+            Scaffold(
+              appBar: AppBar(
+                title: const Text('إعداد الخطة'),
+                leading: const PlanBackButton(
+                  fallbackLocation: '/memorization',
+                ),
+              ),
+              body: const PlanSetupView(),
+            ),
+            // شريط تبويبات وهمي بنفس المقاسات، عشان الرندر يبان فيه
+            // إن آخر عناصر الشيت بقت فوقه مش تحته.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                height: 64 + 12 + 16,
+                margin: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+                decoration: BoxDecoration(
+                  color: themeData.colorScheme.surfaceContainerLowest,
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(
+                    color: themeData.colorScheme.outlineVariant,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
         const MemorizationState(),
-        theme ?? AppTheme.light,
+        themeData,
       ),
     );
     for (var i = 0; i < 20; i++) {
       await tester.pump(const Duration(milliseconds: 50));
       if (find.byType(CircularProgressIndicator).evaluate().isEmpty) break;
+    }
+    // بنزحلق الفورم لفوق شوية عشان الشريط الوهمي ميبقاش فوق خانة الاختيار.
+    await tester.drag(find.byType(Scrollable).last, const Offset(0, -320));
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
     }
     await tester.tap(find.byType(PickerField<int>).first);
     for (var i = 0; i < 12; i++) {
@@ -323,6 +382,17 @@ void main() {
     if (query != null) {
       await tester.enterText(find.byType(TextField).last, query);
       for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
+    }
+    if (scrollEnd) {
+      // آخر الشيت: عشان نتأكد إن آخر السور (١١٣، ١١٤) بقت فوق الشريط.
+      await tester.scrollUntilVisible(
+        find.textContaining('الناس'),
+        400,
+        scrollable: find.byType(Scrollable).last,
+      );
+      for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 60));
       }
     }
@@ -455,6 +525,23 @@ void main() {
     await renderSheet(tester, name: 'mem_sheet_search_light', query: 'بقرة');
   });
 
+  testWidgets('picker sheet end light', (tester) async {
+    await renderSheet(
+      tester,
+      name: 'mem_sheet_end_light',
+      scrollEnd: true,
+    );
+  });
+
+  testWidgets('picker sheet end dark', (tester) async {
+    await renderSheet(
+      tester,
+      name: 'mem_sheet_end_dark',
+      scrollEnd: true,
+      theme: AppTheme.dark,
+    );
+  });
+
   testWidgets('missed dialog light', (tester) async {
     await render(
       tester,
@@ -465,6 +552,7 @@ void main() {
     );
   });
 
+
   testWidgets('missed dialog dark', (tester) async {
     await render(
       tester,
@@ -473,6 +561,87 @@ void main() {
       state: await missedState(),
       theme: AppTheme.dark,
       settleRounds: 40,
+    );
+  });
+
+  // قايمة الأيام: السكرول ده بيوقّف على أول الأيام اللي فيها النهارده.
+  testWidgets('days light', (tester) async {
+    await render(
+      tester,
+      name: 'mem_days_light',
+      child: const MemorizationPage(),
+      state: await stateFor('card_active'),
+      scrollBy: 1100,
+    );
+  });
+
+  testWidgets('days dark', (tester) async {
+    await render(
+      tester,
+      name: 'mem_days_dark',
+      child: const MemorizationPage(),
+      state: await stateFor('card_active'),
+      theme: AppTheme.dark,
+      scrollBy: 1100,
+    );
+  });
+
+  testWidgets('days2 light', (tester) async {
+    await render(
+      tester,
+      name: 'mem_days2_light',
+      child: const MemorizationPage(),
+      state: await stateFor('card_active'),
+      scrollBy: 1250,
+    );
+  });
+
+  testWidgets('days2 dark', (tester) async {
+    await render(
+      tester,
+      name: 'mem_days2_dark',
+      child: const MemorizationPage(),
+      state: await stateFor('card_active'),
+      theme: AppTheme.dark,
+      scrollBy: 1250,
+    );
+  });
+
+  // نفس القايمة بس فيه يوم مكتمل، عشان دايرة اليوم المكتمل تبان.
+  testWidgets('days done light', (tester) async {
+    final base = demoActiveState(await QuranIndex.load(), today: kToday);
+    final log = <String, DayLog>{
+      ...base.log,
+      PlanEngine.addDays(kToday, -1): const DayLog(
+        bits: 3,
+        reviewRequired: true,
+      ),
+    };
+    await render(
+      tester,
+      name: 'mem_days_done_light',
+      child: const MemorizationPage(),
+      state: MemorizationState(plan: base.plan, log: log),
+      scrollBy: 1100,
+    );
+  });
+
+  testWidgets('days done dark', (tester) async {
+    final base = demoActiveState(await QuranIndex.load(), today: kToday);
+    final log = <String, DayLog>{
+      ...base.log,
+      PlanEngine.addDays(kToday, -1): const DayLog(
+        bits: 3,
+        reviewRequired: true,
+      ),
+    };
+    await render(
+      tester,
+      name: 'mem_days_done_dark',
+      child: const MemorizationPage(),
+      state: MemorizationState(plan: base.plan, log: log),
+      theme: AppTheme.dark,
+      scrollBy: 1100,
     );
   });
 }

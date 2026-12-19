@@ -81,11 +81,14 @@ class PrayerAlert {
 /// إعدادات الأذان: مفتاح عام، إعداد افتراضي بيتطبق على أي صلاة لسه على
 /// الافتراضي، و override اختياري لكل صلاة لوحدها.
 class AdhanSettings {
+  /// مفتاح التخزين في SharedPreferences (البوت بيقرا نفس المفتاح).
+  static const String prefsKey = 'adhan.settings';
+
   const AdhanSettings({
     required this.masterEnabled,
     required this.defaults,
     required this.overrides,
-    this.soundId = 'adhan',
+    this.soundId = 'misr',
     this.customSoundPath,
     this.customSoundName,
   });
@@ -237,7 +240,7 @@ class AdhanSettings {
         masterEnabled: (json['master'] as bool?) ?? false,
         defaults: PrayerAlert.fromJson(rawDefaults),
         overrides: overrides,
-        soundId: (json['soundId'] as String?) ?? 'adhan',
+        soundId: (json['soundId'] as String?) ?? 'misr',
         customSoundPath: json['customSoundPath'] as String?,
         customSoundName: json['customSoundName'] as String?,
       );

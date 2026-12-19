@@ -471,7 +471,9 @@ class _SoundCardState extends State<_SoundCard> {
     setState(() => _playing = true);
     final ok = settings.sound.isCustom
         ? await playSoundFile(settings.customSoundPath ?? '')
-        : await playRawSound(settings.sound.rawName ?? 'adhan');
+        : await playRawSound(
+          settings.sound.rawName ?? AdhanSound.defaultSound.rawName ?? '',
+        );
     if (!mounted) return;
     // الصوت بيقف لوحده لما يخلص، بس بنرجّع الحالة بعد مدة قصيرة عشان
     // الزرار ما يفضلش شكله شغّال.
@@ -556,7 +558,7 @@ class _SoundCardState extends State<_SoundCard> {
             ),
           const SizedBox(height: 4),
           Text(
-            'التسجيلات المدمجة من Wikimedia Commons بترخيص CC0. التفاصيل في "عن التطبيق".',
+            'التسجيلات المدمجة محفوظة جوه التطبيق ومش محتاجة إنترنت.',
             style: text.bodySmall?.copyWith(color: palette.textMuted),
           ),
         ],

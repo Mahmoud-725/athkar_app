@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- إشعار تذكير الورد اليومي -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- إعادة جدولة الأذان بعد إعادة تشغيل الموبايل أو تحديث التطبيق -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- جدولة الأذان في وقت الصلاة بالظبط (أندرويد 12+) -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
@@ -8,7 +9,7 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <application
-        android:label="أذكار"
+        android:label="رفيق"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -39,18 +40,22 @@
             android:name="flutterEmbedding"
             android:value="2" />
 
-        <!-- إعادة جدولة الإشعارات بعد إعادة تشغيل الجهاز -->
         <receiver
             android:exported="false"
             android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <!--
+          متعمّد إن مفيش ScheduledNotificationBootReceiver بتاع البلجن هنا:
+          ده كان بيرجّع المنبهات المحفوظة زي ما هي، وأي منبه وقته عدّى بينفّذ
+          على طول (أذان في وقت غلط والتطبيق مقفول). بداله الـ receiver بتاعنا
+          اللي بيحسب المواقيت من جديد ويسجّل اللي جاي بس.
+        -->
         <receiver
             android:exported="false"
-            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            android:name=".AdhanBootReceiver">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED"/>
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
                 <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
-                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
             </intent-filter>
         </receiver>
         <!-- بيشارك ملف صوت الأذان اللي المستخدم اختاره مع إشعارات النظام

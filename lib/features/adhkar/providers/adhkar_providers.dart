@@ -1,6 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/providers/clock_providers.dart';
 import '../data/adhkar_repository.dart';
+import '../data/adhkar_store.dart';
 import '../domain/dhikr.dart';
 
 final adhkarRepositoryProvider = Provider<AdhkarRepository>(
@@ -33,23 +35,70 @@ final adhkarPeriodProvider =
       AdhkarPeriodNotifier.new,
     );
 
+final adhkarStoreProvider = Provider<AdhkarStore>((ref) => const AdhkarStore());
+
 /// عدّاد كل ذكر: dhikrId -> عدد المرات اللي اتقالت.
+///
+/// التقدم بيتحفظ على الجهاز مع تاريخ اليوم، فبيرجع زي ما هو بعد قفل التطبيق،
+/// وبيتصفّر لما اليوم يتغيّر.
 class DhikrCounterNotifier extends Notifier<Map<String, int>> {
+  String _date = '';
+
   @override
-  Map<String, int> build() => const <String, int>{};
+  Map<String, int> build() {
+    _restore();
+    return const <String, int>{};
+  }
+
+  AdhkarStore get _store => ref.read(adhkarStoreProvider);
+
+  /// تاريخ اليوم بصيغة yyyy-mm-dd.
+  String get _today {
+    final now = ref.read(todayProvider).value ?? DateTime.now();
+    final month = now.month.toString().padLeft(2, '0');
+    final day = now.day.toString().padLeft(2, '0');
+    return '${now.year}-$month-$day';
+  }
+
+  Future<void> _restore() async {
+    final today = _today;
+    _date = today;
+    final saved = await _store.load();
+    if (saved.date != today) {
+      // يوم جديد: العدّادات بتتصفّر، والتاريخ الجديد بيتكتب مكان القديم.
+      if (saved.date != null) await _store.save(today, const <String, int>{});
+      return;
+    }
+    if (state.isEmpty) {
+      state = saved.counts;
+      return;
+    }
+    // حصل عدّ قبل ما التحميل يخلص: بناخد الأكبر من الاتنين.
+    final merged = <String, int>{...saved.counts};
+    state.forEach((id, value) {
+      final previous = merged[id] ?? 0;
+      if (value > previous) merged[id] = value;
+    });
+    state = merged;
+  }
+
+  Future<void> _persist(Map<String, int> next) async {
+    state = next;
+    await _store.save(_date.isEmpty ? _today : _date, next);
+  }
 
   void increment(String id, int max) {
     final current = state[id] ?? 0;
     if (current >= max) return;
-    state = <String, int>{...state, id: current + 1};
+    _persist(<String, int>{...state, id: current + 1});
   }
 
   void reset(String id) {
     final next = Map<String, int>.from(state)..remove(id);
-    state = next;
+    _persist(next);
   }
 
-  void resetAll() => state = const <String, int>{};
+  void resetAll() => _persist(const <String, int>{});
 }
 
 final dhikrCountsProvider =

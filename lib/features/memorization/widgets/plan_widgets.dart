@@ -5,6 +5,31 @@ import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_tokens.dart';
 
+/// سؤال تأكيد قبل حذف أي خطة.
+Future<bool> confirmDeletePlan(
+  BuildContext context, {
+  required String message,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('حذف الخطة؟'),
+      content: Text(message),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('إلغاء'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('حذف'),
+        ),
+      ],
+    ),
+  );
+  return result == true;
+}
+
 /// سهم الرجوع: بيرجع شاشة لو فيه شاشة قبلها، وإلا بيرجع للرئيسية زي __back في رفيق.
 class PlanBackButton extends StatelessWidget {
   const PlanBackButton({super.key, this.fallbackLocation = '/home'});

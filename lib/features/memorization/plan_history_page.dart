@@ -31,7 +31,7 @@ class PlanHistoryPage extends ConsumerWidget {
   }
 }
 
-class _HistoryBody extends StatelessWidget {
+class _HistoryBody extends ConsumerWidget {
   const _HistoryBody({
     required this.state,
     required this.engine,
@@ -42,22 +42,26 @@ class _HistoryBody extends StatelessWidget {
   final PlanEngine engine;
   final PlanText text;
 
-  List<ArchivedPlan> get _completed {
-    final out = <ArchivedPlan>[
-      for (final entry in state.archive)
-        if (entry.total > 0 && entry.done >= entry.total) entry,
+  List<_HistoryItem> get _completed {
+    final out = <_HistoryItem>[
+      for (var i = 0; i < state.archive.length; i++)
+        if (state.archive[i].total > 0 &&
+            state.archive[i].done >= state.archive[i].total)
+          _HistoryItem(entry: state.archive[i], archiveIndex: i),
     ];
     final plan = state.plan;
     if (plan.active && engine.allDone(plan, state.log)) {
-      final already = out.any((e) => e.plan.startDate == plan.startDate);
+      final already = out.any((e) => e.entry.plan.startDate == plan.startDate);
       if (!already) {
         out.insert(
           0,
-          ArchivedPlan(
-            date: plan.startDate ?? '',
-            done: engine.cntDone(plan, state.log),
-            total: engine.pieces(plan).length,
-            plan: plan,
+          _HistoryItem(
+            entry: ArchivedPlan(
+              date: plan.startDate ?? '',
+              done: engine.cntDone(plan, state.log),
+              total: engine.pieces(plan).length,
+              plan: plan,
+            ),
           ),
         );
       }
@@ -72,7 +76,7 @@ class _HistoryBody extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final palette = Theme.of(context).extension<AppPalette>()!;
     final themeText = Theme.of(context).textTheme;
     final completed = _completed;
@@ -112,7 +116,7 @@ class _HistoryBody extends StatelessWidget {
       ),
       children: <Widget>[
         PlanSectionTitle(_countTitle(completed.length)),
-        for (final entry in completed)
+        for (final item in completed)
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: PlanCard(
@@ -123,8 +127,8 @@ class _HistoryBody extends StatelessWidget {
                     children: <Widget>[
                       Expanded(
                         child: Text(
-                          '${text.suraAyah(entry.plan.startVerse)} – '
-                          '${text.suraAyah(entry.plan.endVerse)}',
+                          '${text.suraAyah(item.entry.plan.startVerse)} – '
+                          '${text.suraAyah(item.entry.plan.endVerse)}',
                           style: themeText.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -136,13 +140,34 @@ class _HistoryBody extends StatelessWidget {
                           color: palette.textMuted,
                         ),
                       ),
+                      if (item.archiveIndex != null)
+                        IconButton(
+                          tooltip: 'حذف الخطة',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () async {
+                            final ok = await confirmDeletePlan(
+                              context,
+                              message:
+                                  'هتتشال الخطة دي من سجل الخطط. مفيش رجوع.',
+                            );
+                            if (!ok) return;
+                            await ref
+                                .read(planProvider.notifier)
+                                .deleteArchiveAt(item.archiveIndex!);
+                          },
+                          icon: Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: palette.textMuted,
+                          ),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'بدأت ${text.date(entry.plan.startDate ?? entry.date)}، '
-                    '${text.days(entry.total)}'
-                    '${entry.plan.reviewEnabled ? '، بمراجعة' : '، بدون مراجعة'}',
+                    'بدأت ${text.date(item.entry.plan.startDate ?? item.entry.date)}، '
+                    '${text.days(item.entry.total)}'
+                    '${item.entry.plan.reviewEnabled ? '، بمراجعة' : '، بدون مراجعة'}',
                     style: themeText.labelSmall?.copyWith(
                       color: palette.textMuted,
                     ),
@@ -151,12 +176,12 @@ class _HistoryBody extends StatelessWidget {
                   Row(
                     children: <Widget>[
                       Text(
-                        'أتممت ${PlanText.ad('${entry.done}')} من ${PlanText.ad('${entry.total}')}',
+                        'أتممت ${PlanText.ad('${item.entry.done}')} من ${PlanText.ad('${item.entry.total}')}',
                         style: themeText.bodySmall,
                       ),
                       const Spacer(),
                       Text(
-                        entry.plan.edition.arabicTitle,
+                        item.entry.plan.edition.arabicTitle,
                         style: themeText.bodySmall?.copyWith(
                           color: palette.textMuted,
                         ),
@@ -170,4 +195,14 @@ class _HistoryBody extends StatelessWidget {
       ],
     );
   }
+}
+
+/// سطر في سجل الخطط: خطة مؤرشفة (بفهرسها للحذف) أو الخطة الشغالة نفسها.
+class _HistoryItem {
+  const _HistoryItem({required this.entry, this.archiveIndex});
+
+  final ArchivedPlan entry;
+
+  /// فهرس الخطة في الأرشيف، أو null لو دي الخطة الشغالة (مش في الأرشيف).
+  final int? archiveIndex;
 }

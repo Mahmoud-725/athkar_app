@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_tokens.dart';
-import '../../memorization/domain/plan_models.dart';
 import '../../memorization/domain/plan_text.dart';
 import '../../memorization/providers/plan_providers.dart';
 
@@ -63,7 +62,7 @@ class TodayWirdCard extends ConsumerWidget {
                         children: <Widget>[
                           Row(
                             children: <Widget>[
-                              Text('حفظ القرآن', style: textTheme.titleSmall),
+                              Text('ورد اليوم', style: textTheme.titleSmall),
                               const Spacer(),
                               if (!now.wait && !complete && !now.fin)
                                 Text(
@@ -165,36 +164,6 @@ class TodayWirdCard extends ConsumerWidget {
               ),
             ),
           ),
-          const SizedBox(height: 8),
-          OutlinedButton(
-            onPressed: onOpenSetup,
-            child: const Text('+ خطة جديدة'),
-          ),
-          if (state.archive.isNotEmpty) ...<Widget>[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 16, 4, 6),
-              child: Text(
-                'خططي',
-                style: textTheme.titleSmall?.copyWith(
-                  color: palette.textMuted,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-            for (var i = 0; i < state.archive.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: _ArchiveRow(
-                  entry: state.archive[i],
-                  text: text,
-                  palette: palette,
-                  textTheme: textTheme,
-                  onTap: () => ref
-                      .read(planProvider.notifier)
-                      .restoreFromArchive(i),
-                ),
-              ),
-          ],
         ],
       ),
     );
@@ -217,7 +186,7 @@ class _StartState extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('حفظ القرآن', style: textTheme.titleSmall),
+        Text('ورد اليوم', style: textTheme.titleSmall),
         const SizedBox(height: 8),
         Text(
           'ورد يومي ومراجعة كل يوم، على مدة تحددها بنفسك بالأيام.',
@@ -336,67 +305,3 @@ class _EmptyReviewCell extends StatelessWidget {
   }
 }
 
-class _ArchiveRow extends StatelessWidget {
-  const _ArchiveRow({
-    required this.entry,
-    required this.text,
-    required this.palette,
-    required this.textTheme,
-    required this.onTap,
-  });
-
-  final ArchivedPlan entry;
-  final PlanText text;
-  final AppPalette palette;
-  final TextTheme textTheme;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final plan = entry.plan;
-    final status = entry.done >= entry.total && entry.total > 0
-        ? 'مكتملة'
-        : 'غير مكتملة، أتممت ${PlanText.ad('${entry.done}')} من ${PlanText.ad('${entry.total}')}';
-    return Material(
-      color: palette.card,
-      borderRadius: BorderRadius.circular(AppRadius.listCard),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(AppRadius.listCard),
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      '${text.suraAyah(plan.startVerse)} – ${text.suraAyah(plan.endVerse)}',
-                      style: textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    status,
-                    style: textTheme.labelSmall?.copyWith(
-                      color: palette.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'بدأت ${text.date(plan.startDate ?? entry.date)}، '
-                '${text.days(entry.total)}'
-                '${plan.reviewEnabled ? '، بمراجعة' : '، بدون مراجعة'}',
-                style: textTheme.labelSmall?.copyWith(color: palette.textMuted),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}

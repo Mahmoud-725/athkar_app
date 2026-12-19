@@ -2,18 +2,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/app_info.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/theme_mode_provider.dart';
 import '../../core/widgets/textured_background.dart';
 import '../../core/theme/app_tokens.dart';
-import '../../core/utils/date_text.dart';
-import '../adhkar/domain/dhikr.dart';
-import '../adhkar/providers/adhkar_providers.dart';
 import '../prayer/providers/prayer_providers.dart';
 import 'providers/home_providers.dart';
+import 'widgets/adhkar_pair_cards.dart';
 import 'widgets/hero_prayer_card.dart';
 import 'widgets/today_wird_card.dart';
-import 'widgets/prayer_strip.dart';
 
 /// الرئيسية بالهوية الجديدة: سطر تاريخ/مدينة، كارت هيرو عائم بقوس الشمس،
 /// شريط مواقيت بدون مربعات، وقائمة واحدة فيها الأذكار و«تابع القراءة».
@@ -23,7 +21,6 @@ class HomePage extends ConsumerWidget {
     this.onOpenAdhkar,
     this.onOpenQuran,
     this.onOpenMemorization,
-    this.onOpenSetup,
   });
 
   /// التنقل للتبويبات التانية بيتمرر من الهيكل، عشان الشاشة تفضل قابلة
@@ -34,23 +31,14 @@ class HomePage extends ConsumerWidget {
   /// فتح تبويب «حفظي» من كارت ورد النهاردة.
   final VoidCallback? onOpenMemorization;
 
-  /// فتح شاشة إعداد خطة جديدة.
-  final VoidCallback? onOpenSetup;
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    final now = ref.watch(clockProvider).value ?? DateTime.now();
     final location = ref.watch(appLocationProvider).value;
     final lastRead = ref.watch(lastReadProvider);
     // الخلفية بتمتد تحت شريط الحالة، والهيدر الثابت هو اللي بياخد الـ inset.
     final topInset = MediaQuery.viewPaddingOf(context).top;
-
-    // أذكار الصباح من الفجر للظهر، وبعدها المساء.
-    final isMorning = now.hour >= 4 && now.hour < 12;
-    final period = isMorning ? AdhkarPeriod.morning : AdhkarPeriod.evening;
-    final progress = ref.watch(adhkarProgressProvider(period));
 
     // لو مفيش موقع خالص، بنعرض سطر تلميح جوّه الهيدر نفسه.
     final showFallbackHint = location?.source == LocationSource.fallback;
@@ -85,17 +73,18 @@ class HomePage extends ConsumerWidget {
                         ),
                         child: Row(
                           children: <Widget>[
-                            Flexible(
+                            // الاسم هو عنوان الهيدر (يمين)، والمجموعة كلها على الشمال.
+                            Expanded(
                               child: Text(
-                                DateText.hijri(now),
+                                kAppName,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: text.labelMedium?.copyWith(
-                                  color: scheme.onSurfaceVariant,
+                                style: text.headlineSmall?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0,
                                 ),
                               ),
                             ),
-                            const Spacer(),
                             Icon(
                               location?.isFallback ?? true
                                   ? Icons.location_off_outlined
@@ -104,10 +93,15 @@ class HomePage extends ConsumerWidget {
                               color: scheme.onSurfaceVariant,
                             ),
                             const SizedBox(width: AppSpacing.xxs),
-                            Text(
-                              location?.label ?? 'القاهرة',
-                              style: text.labelMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 110),
+                              child: Text(
+                                location?.label ?? 'القاهرة',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.labelMedium?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
                               ),
                             ),
                             _ThemeToggleButton(scheme: scheme),
@@ -160,24 +154,13 @@ class HomePage extends ConsumerWidget {
                   const SizedBox(height: AppSpacing.xs),
                   const HeroPrayerCard(),
                   const SizedBox(height: AppSpacing.lg),
-                  const PrayerStrip(),
+                  // كارتين جنب بعض: أذكار الصباح وأذكار المساء.
+                  AdhkarPairCards(onOpen: (_) => onOpenAdhkar?.call()),
                   const SizedBox(height: AppSpacing.lg),
-                  TodayWirdCard(
-                    onOpenPlan: onOpenMemorization,
-                    onOpenSetup: onOpenSetup,
-                  ),
+                  TodayWirdCard(onOpenPlan: onOpenMemorization),
                   const SizedBox(height: AppSpacing.lg),
                   _LiftedList(
                     children: <Widget>[
-                      _ListRow(
-                        icon: isMorning
-                            ? Icons.wb_sunny_outlined
-                            : Icons.nightlight_outlined,
-                        title: isMorning ? 'أذكار الصباح' : 'أذكار المساء',
-                        subtitle: '${progress.done} من ${progress.total}',
-                        onTap: onOpenAdhkar ?? () {},
-                      ),
-                      const _Hairline(),
                       _ListRow(
                         icon: Icons.menu_book_outlined,
                         title: lastRead == null
@@ -397,16 +380,3 @@ class _ThinProgress extends StatelessWidget {
   }
 }
 
-class _Hairline extends StatelessWidget {
-  const _Hairline();
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = Theme.of(context).extension<AppTokens>()!;
-    return Divider(
-      height: AppStroke.hairline,
-      thickness: AppStroke.hairline,
-      color: tokens.hairline,
-    );
-  }
-}

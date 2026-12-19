@@ -13,6 +13,9 @@ ProviderContainer _container() {
       clockProvider.overrideWith(
         (ref) => Stream<DateTime>.value(DateTime(2026, 12, 18, 9)),
       ),
+      // اليوم مثبّت صريح: قبل كده كان بيتاخد من الساعة الحقيقية لو الـ stream
+      // ما زقش القيمة بعد، فالاختبار كان بيفشل بعد نص الليل.
+      planTodayProvider.overrideWithValue(kToday),
     ],
   );
   addTearDown(container.dispose);

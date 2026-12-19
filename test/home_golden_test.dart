@@ -72,28 +72,53 @@ class _InsetOverlay extends StatelessWidget {
   }
 }
 
+/// أذكار تجريبية للرندر بس: كل ذكر مرة واحدة عشان العدّاد يبقى واضح.
+List<Dhikr> _sampleItems(String prefix, int count) => <Dhikr>[
+  for (var i = 0; i < count; i++)
+    Dhikr(
+      id: '$prefix-$i',
+      text: 'ذكر تجريبي ${i + 1}',
+      repeat: 1,
+      reference: '',
+    ),
+];
+
+/// عدّادات مثبّتة للرندر: بنتخطى التحميل من التخزين.
+class _FixedCounts extends DhikrCounterNotifier {
+  _FixedCounts(this.seed);
+
+  final Map<String, int> seed;
+
+  @override
+  Map<String, int> build() => seed;
+}
+
 Widget _homeHarness(
   ThemeData theme, {
   required double topInset,
   required double bottomInset,
   bool fallback = false,
+  bool showInsets = true,
 }) {
   return ProviderScope(
     overrides: [
       adhkarDataProvider.overrideWith(
         (ref) async => <AdhkarCollection>[
-          const AdhkarCollection(
+          AdhkarCollection(
             period: AdhkarPeriod.morning,
-            items: <Dhikr>[
-              Dhikr(
-                id: 't-1',
-                text: 'سبحان الله وبحمده.',
-                repeat: 1,
-                reference: '',
-              ),
-            ],
+            items: _sampleItems('m', 30),
+          ),
+          AdhkarCollection(
+            period: AdhkarPeriod.evening,
+            items: _sampleItems('e', 30),
           ),
         ],
+      ),
+      // ١٢ من أذكار الصباح مكتملة، والمساء لسه فاضي — زي حالة حقيقية.
+      dhikrCountsProvider.overrideWith(
+        () => _FixedCounts(<String, int>{
+          for (var i = 0; i < 12; i++) 'm-$i': 1,
+        }),
       ),
       clockProvider.overrideWith((ref) => Stream<DateTime>.value(_fixedNow)),
       todayProvider.overrideWith(
@@ -138,12 +163,13 @@ Widget _homeHarness(
               ],
             ),
           ),
-          Positioned.fill(
-            child: _InsetOverlay(
-              topInset: topInset,
-              bottomInset: bottomInset,
+          if (showInsets)
+            Positioned.fill(
+              child: _InsetOverlay(
+                topInset: topInset,
+                bottomInset: bottomInset,
+              ),
             ),
-          ),
         ],
       ),
     ),
@@ -162,6 +188,7 @@ void main() {
     required double bottomInsetDp,
     bool scrollToBottom = false,
     bool fallback = false,
+    bool showInsets = true,
   }) async {
     const dpr = 3.0;
     tester.view.devicePixelRatio = dpr;
@@ -183,6 +210,7 @@ void main() {
         topInset: topInsetDp,
         bottomInset: bottomInsetDp,
         fallback: fallback,
+        showInsets: showInsets,
       ),
     );
     await tester.pumpAndSettle();
@@ -265,6 +293,31 @@ void main() {
       topInsetDp: 24,
       bottomInsetDp: 48,
       fallback: true,
+    );
+  });
+
+  // رندر نضيف بدون مستطيلات الحالة/النافيجيشن — ده اللي بيتبعت للمستخدم.
+  testWidgets('home light clean', (tester) async {
+    await render(
+      tester,
+      name: 'home_light_clean',
+      theme: AppTheme.light,
+      physicalSize: const Size(1080, 2400),
+      topInsetDp: 24,
+      bottomInsetDp: 48,
+      showInsets: false,
+    );
+  });
+
+  testWidgets('home dark clean', (tester) async {
+    await render(
+      tester,
+      name: 'home_dark_clean',
+      theme: AppTheme.dark,
+      physicalSize: const Size(1080, 2400),
+      topInsetDp: 24,
+      bottomInsetDp: 48,
+      showInsets: false,
     );
   });
 }

@@ -56,13 +56,27 @@ class _MemorizationPageState extends ConsumerState<MemorizationPage> {
       appBar: AppBar(
         leading: const PlanBackButton(),
         title: const Text('حفظ القرآن'),
+        actions: <Widget>[
+          PopupMenuButton<String>(
+            tooltip: 'خيارات',
+            onSelected: (value) async {
+              if (value != 'delete') return;
+              final ok = await confirmDeletePlan(
+                context,
+                message:
+                    'هيتشال تقدمك في الخطة وسجل الأيام اللي أتممتها. '
+                    'مفيش رجوع.',
+              );
+              if (!ok) return;
+              await ref.read(planProvider.notifier).endPlan();
+            },
+            itemBuilder: (context) => const <PopupMenuEntry<String>>[
+              PopupMenuItem<String>(value: 'delete', child: Text('حذف الخطة')),
+            ],
+          ),
+        ],
       ),
-      body: _PlanBody(
-        state: state,
-        engine: engine,
-        text: text,
-        today: today,
-      ),
+      body: _PlanBody(state: state, engine: engine, text: text, today: today),
     );
   }
 
@@ -354,10 +368,7 @@ class _SummaryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: <Widget>[
                     Expanded(
-                      child: _Chip(
-                        label: chips[row].$1,
-                        value: chips[row].$2,
-                      ),
+                      child: _Chip(label: chips[row].$1, value: chips[row].$2),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
@@ -617,16 +628,44 @@ class _DaysList extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              SizedBox(
+              // رقم اليوم في دايرة: النهارده دهبي، المكتمل أخضر، والمقفول باهت.
+              Container(
                 width: 26,
+                height: 26,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: isToday
+                      ? palette.gold.withValues(alpha: 0.18)
+                      : full
+                      ? palette.qiblaAligned.withValues(alpha: 0.18)
+                      : Colors.transparent,
+                  border: Border.all(
+                    color: isToday
+                        ? palette.gold
+                        : full
+                        ? palette.qiblaAligned
+                        : palette.outline,
+                    width: isToday ? 1.5 : AppStroke.hairline,
+                  ),
+                ),
                 child: Text(
                   PlanText.ad('${j + 1}'),
-                  style: themeText.bodyMedium?.copyWith(
+                  style: themeText.bodySmall?.copyWith(
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: gated ? palette.textMuted : null,
+                    color: isToday
+                        ? palette.gold
+                        : gated
+                        ? palette.textMuted
+                        : full
+                        ? palette.qiblaAligned
+                        : null,
                   ),
                 ),
               ),
+              // فاصل ٨ بين الدايرة وعمود النص عشان ما يبقوش لازقين.
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -635,18 +674,48 @@ class _DaysList extends ConsumerWidget {
                       '${text.weekday(iso)} · ${text.date(iso)}'
                       '${isToday ? ' · اليوم' : ''}',
                       style: themeText.labelSmall?.copyWith(
-                        color: palette.textMuted,
+                        color: isToday ? palette.gold : palette.textMuted,
+                        fontWeight: isToday ? FontWeight.w700 : null,
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      'ورد الحفظ: ${text.segments(piece)}، '
-                      '${text.pages(plan.edition, piece)}',
+                    Text.rich(
+                      TextSpan(
+                        children: <InlineSpan>[
+                          TextSpan(
+                            text: 'ورد الحفظ: ',
+                            style: TextStyle(
+                              color: palette.qiblaAligned,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          TextSpan(
+                            text:
+                                '${text.segments(piece)}، '
+                                '${text.pages(plan.edition, piece)}',
+                          ),
+                        ],
+                      ),
                       style: themeText.bodySmall,
                     ),
-                    Text(
-                      'ورد المراجعة: '
-                      '${review == null ? 'بدون' : '${text.segments(review)}، ${text.pages(plan.edition, review)}'}',
+                    Text.rich(
+                      TextSpan(
+                        children: <InlineSpan>[
+                          TextSpan(
+                            text: 'ورد المراجعة: ',
+                            style: TextStyle(
+                              color: palette.qiblaAligned,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          TextSpan(
+                            text: review == null
+                                ? 'بدون'
+                                : '${text.segments(review)}، '
+                                      '${text.pages(plan.edition, review)}',
+                          ),
+                        ],
+                      ),
                       style: themeText.bodySmall?.copyWith(
                         color: palette.textMuted,
                       ),
@@ -655,7 +724,7 @@ class _DaysList extends ConsumerWidget {
                 ),
               ),
               SizedBox(
-                width: 40,
+                width: 32,
                 child: full
                     ? Icon(
                         Icons.check_circle,
@@ -663,34 +732,40 @@ class _DaysList extends ConsumerWidget {
                         color: palette.qiblaAligned,
                       )
                     : gated
-                        ? Icon(
-                            Icons.lock_outline,
-                            size: 18,
-                            color: palette.textMuted,
-                          )
-                        : IconButton(
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 40,
-                              minHeight: 40,
-                            ),
-                            tooltip: 'تعويض اليوم',
-                            onPressed: () => ref
-                                .read(planProvider.notifier)
-                                .completeDay(iso),
-                            icon: Icon(
-                              isMissed
-                                  ? Icons.close
-                                  : Icons.radio_button_unchecked,
-                              size: 18,
-                              color: palette.gold,
-                            ),
-                          ),
+                    ? Icon(
+                        Icons.lock_outline,
+                        size: 18,
+                        color: palette.textMuted,
+                      )
+                    : IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
+                        tooltip: 'تعويض اليوم',
+                        onPressed: () =>
+                            ref.read(planProvider.notifier).completeDay(iso),
+                        icon: Icon(
+                          isMissed ? Icons.close : Icons.radio_button_unchecked,
+                          size: 18,
+                          color: palette.gold,
+                        ),
+                      ),
               ),
             ],
           ),
         ),
       );
+      if (j < total - 1) {
+        rows.add(
+          Divider(
+            height: 1,
+            thickness: AppStroke.hairline,
+            color: palette.outline,
+          ),
+        );
+      }
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

@@ -61,6 +61,9 @@ extension PrayerSlotText on PrayerSlot {
   }
 }
 
+/// عدد الأيام اللي بنجدول عليها الأذان قدام.
+const int kAdhanHorizonDays = 7;
+
 /// مواقيت يوم واحد في التوقيت المحلي للجهاز.
 class PrayerDay {
   const PrayerDay({required this.date, required this.times});
@@ -155,6 +158,39 @@ class CalculationSettings {
   int adjustmentFor(PrayerSlot slot) => adjustments[slot] ?? 0;
 
   bool get hasAdjustments => adjustments.values.any((value) => value != 0);
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    'method': method.name,
+    'madhab': madhab.name,
+    'adjustments': <String, int>{
+      for (final entry in adjustments.entries) entry.key.name: entry.value,
+    },
+  };
+
+  factory CalculationSettings.fromJson(Map<String, dynamic> json) {
+    final methodName = json['method'] as String?;
+    final madhabName = json['madhab'] as String?;
+    final rawAdjust = json['adjustments'];
+    return CalculationSettings(
+      method: CalculationMethod.values.firstWhere(
+        (m) => m.name == methodName,
+        orElse: () => CalculationMethod.egyptian,
+      ),
+      madhab: Madhab.values.firstWhere(
+        (m) => m.name == madhabName,
+        orElse: () => Madhab.shafi,
+      ),
+      adjustments: <PrayerSlot, int>{
+        if (rawAdjust is Map)
+          for (final entry in rawAdjust.entries)
+            if (PrayerSlot.values.any((slot) => slot.name == entry.key))
+              PrayerSlot.values.firstWhere(
+                    (slot) => slot.name == entry.key,
+                  ):
+                  (entry.value as num).toInt(),
+      },
+    );
+  }
 
   CalculationSettings copyWith({
     CalculationMethod? method,

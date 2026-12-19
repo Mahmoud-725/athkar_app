@@ -34,7 +34,7 @@ Future<T?> showPickerSheet<T>(
     useSafeArea: true,
     showDragHandle: true,
     constraints: BoxConstraints(
-      maxHeight: MediaQuery.sizeOf(context).height * 0.55,
+      maxHeight: MediaQuery.sizeOf(context).height * 0.5,
     ),
     builder: (context) => _PickerSheet<T>(
       title: title,
@@ -150,7 +150,11 @@ class _PickerSheetState<T> extends State<_PickerSheet<T>> {
                   )
                 : ListView.builder(
                     shrinkWrap: true,
-                    padding: const EdgeInsets.only(bottom: 12),
+                    // الشيت بيتفتح على navigator التبويب، يعني تحت الشريط العائم
+                    // مش فوقه، فلازم نحسب مساحة الشريط + inset النظام هنا.
+                    padding: EdgeInsets.only(
+                      bottom: AppLayout.navBarSpace(context) + AppSpacing.sm,
+                    ),
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final option = filtered[index];
