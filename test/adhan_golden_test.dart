@@ -120,7 +120,9 @@ void main() {
         preCount: 2,
         inexact: 0,
         failed: 0,
-        firstWhen: DateTime(2026, 12, 17, 16, 48),
+        firstWhen: DateTime(2026, 12, 17, 16, 28),
+        firstSlot: PrayerSlot.asr,
+        firstIsPre: true,
         at: DateTime(2026, 12, 17, 15, 30),
       ),
     );

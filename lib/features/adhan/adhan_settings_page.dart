@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_spacing.dart';
 
 import '../../core/system/audio_channel.dart';
+import 'data/adhan_scheduler.dart';
 import '../../core/system/system_settings.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/utils/arabic_digits.dart';
@@ -258,6 +259,14 @@ class _ScheduleStatusCardState extends ConsumerState<_ScheduleStatusCard>
     }
   }
 
+  /// «تذكير العصر ٢:١٠ م» أو «أذان العصر ٢:٤٠ م».
+  static String _nearestText(AdhanScheduleResult result) {
+    final time = ArabicDigits.format(DateText.time(result.firstWhen!));
+    final slot = result.firstSlot?.arabicName;
+    if (slot == null) return time;
+    return result.firstIsPre ? 'تذكير $slot $time' : 'أذان $slot $time';
+  }
+
   /// ترجمة أكواد الفشل الشائعة لعبارة مفهومة.
   static String? _reasonText(String? code) {
     if (code == null || code.isEmpty) return null;
@@ -310,7 +319,7 @@ class _ScheduleStatusCardState extends ConsumerState<_ScheduleStatusCard>
       );
       body = result.firstWhen == null
           ? 'الجدولة تمام.'
-          : 'أقرب تنبيه ${ArabicDigits.format(DateText.time(result.firstWhen!))}.';
+          : 'أقرب تنبيه: ${_nearestText(result)}.';
     }
 
     return Container(

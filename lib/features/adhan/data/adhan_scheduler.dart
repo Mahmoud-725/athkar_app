@@ -22,6 +22,8 @@ class AdhanScheduleResult {
     this.adhanCount = 0,
     this.preCount = 0,
     this.firstWhen,
+    this.firstSlot,
+    this.firstIsPre = false,
     this.error,
     this.at,
   });
@@ -44,6 +46,12 @@ class AdhanScheduleResult {
   /// أقرب وقت مجدول.
   final DateTime? firstWhen;
 
+  /// صلاة أقرب تنبيه.
+  final PrayerSlot? firstSlot;
+
+  /// هل أقرب تنبيه تذكير قبل الأذان (مش الأذان نفسه)؟
+  final bool firstIsPre;
+
   /// كود آخر خطأ، لو فيه.
   final String? error;
 
@@ -59,6 +67,8 @@ class AdhanScheduleResult {
     'inexact': inexact,
     'failed': failed,
     'firstWhen': firstWhen?.toIso8601String(),
+    'firstSlot': firstSlot?.name,
+    'firstIsPre': firstIsPre,
     'error': error,
     'at': at?.toIso8601String(),
   };
@@ -73,6 +83,10 @@ class AdhanScheduleResult {
       inexact: (json['inexact'] as num?)?.toInt() ?? 0,
       failed: (json['failed'] as num?)?.toInt() ?? 0,
       firstWhen: parse(json['firstWhen']),
+      firstSlot: PrayerSlot.values
+          .where((slot) => slot.name == json['firstSlot'])
+          .firstOrNull,
+      firstIsPre: (json['firstIsPre'] as bool?) ?? false,
       error: json['error'] as String?,
       at: parse(json['at']),
     );
@@ -170,6 +184,8 @@ class AdhanScheduler {
     var failed = 0;
     String? firstError;
     DateTime? firstWhen;
+    PrayerSlot? firstSlot;
+    var firstIsPre = false;
 
     for (final alarm in alarms) {
       final when = tz.TZDateTime.from(alarm.when, tz.local);
@@ -232,7 +248,13 @@ class AdhanScheduler {
         adhanCount++;
       }
       if (usedInexact) inexact++;
-      firstWhen ??= alarm.when;
+      // «أقرب تنبيه» = الأقرب فعلًا بالوقت، مش أول واحد في الترتيب
+      // (التذكير بييجي بعد الأذان في القائمة وهو قبل منه في الوقت).
+      if (firstWhen == null || alarm.when.isBefore(firstWhen)) {
+        firstWhen = alarm.when;
+        firstSlot = alarm.slot;
+        firstIsPre = alarm.isPre;
+      }
     }
 
     final result = AdhanScheduleResult(
@@ -242,6 +264,8 @@ class AdhanScheduler {
       inexact: inexact,
       failed: failed,
       firstWhen: firstWhen,
+      firstSlot: firstSlot,
+      firstIsPre: firstIsPre,
       error: firstError,
       at: DateTime.now(),
     );
