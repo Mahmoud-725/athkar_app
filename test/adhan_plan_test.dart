@@ -122,6 +122,8 @@ void main() {
   test('نتيجة الجدولة بتتحفظ وبتترجع زي ما هي', () {
     final result = AdhanScheduleResult(
       scheduled: 5,
+      adhanCount: 4,
+      preCount: 1,
       inexact: 2,
       failed: 0,
       firstWhen: DateTime(2026, 12, 19, 16, 58),
@@ -129,6 +131,8 @@ void main() {
     );
     final again = AdhanScheduleResult.fromJson(result.toJson());
     expect(again.scheduled, 5);
+    expect(again.adhanCount, 4);
+    expect(again.preCount, 1);
     expect(again.inexact, 2);
     expect(again.failed, 0);
     expect(again.firstWhen, DateTime(2026, 12, 19, 16, 58));

@@ -304,7 +304,10 @@ class _ScheduleStatusCardState extends ConsumerState<_ScheduleStatusCard>
           'إذن المنبهات الدقيقة مش ممنوح، فالتنبيه ممكن يوصل متأخر دقيقة أو '
           'دقيقتين. لو فتحت الإذن هيبقى في وقت الصلاة بالثانية.';
     } else {
-      title = 'مجدول ${PlanTextCounts.count(result.scheduled)}';
+      title = PlanTextCounts.summary(
+        adhan: result.adhanCount,
+        pre: result.preCount,
+      );
       body = result.firstWhen == null
           ? 'الجدولة تمام.'
           : 'أقرب تنبيه ${ArabicDigits.format(DateText.time(result.firstWhen!))}.';
@@ -379,12 +382,26 @@ class _ScheduleStatusCardState extends ConsumerState<_ScheduleStatusCard>
   }
 }
 
-/// صياغة عدد الإشعارات بالعربي.
+/// صياغة عدد الإشعارات المجدولة بالعربي: «مجدول: ٥ أذان + ٢ تذكير قبل الأذان».
 abstract final class PlanTextCounts {
-  static String count(int n) {
-    if (n == 1) return 'إشعار واحد';
-    if (n == 2) return 'إشعارين';
-    return '${ArabicDigits.format('$n')} إشعارات';
+  static String summary({required int adhan, required int pre}) {
+    final parts = <String>[];
+    if (adhan > 0) parts.add(_adhan(adhan));
+    if (pre > 0) parts.add(_pre(pre));
+    if (parts.isEmpty) return 'مفيش حاجة مجدولة';
+    return 'مجدول: ${parts.join(' + ')}';
+  }
+
+  static String _adhan(int n) {
+    if (n == 1) return 'أذان واحد';
+    if (n == 2) return 'أذانين';
+    return '${ArabicDigits.format('$n')} أذان';
+  }
+
+  static String _pre(int n) {
+    if (n == 1) return 'تذكير قبل الأذان';
+    if (n == 2) return 'تذكيرين قبل الأذان';
+    return '${ArabicDigits.format('$n')} تذكير قبل الأذان';
   }
 }
 

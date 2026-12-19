@@ -19,13 +19,21 @@ class AdhanScheduleResult {
     required this.scheduled,
     required this.inexact,
     required this.failed,
+    this.adhanCount = 0,
+    this.preCount = 0,
     this.firstWhen,
     this.error,
     this.at,
   });
 
-  /// عدد المنبهات اللي اتسجلت فعلًا.
+  /// عدد المنبهات اللي اتسجلت فعلًا (أذان + تذكيرات).
   final int scheduled;
+
+  /// منها أذان.
+  final int adhanCount;
+
+  /// منها تذكير قبل الأذان.
+  final int preCount;
 
   /// منها اللي اتسجل بوقت تقريبي (إذن المنبهات الدقيقة مش ممنوح).
   final int inexact;
@@ -46,6 +54,8 @@ class AdhanScheduleResult {
 
   Map<String, dynamic> toJson() => <String, dynamic>{
     'scheduled': scheduled,
+    'adhanCount': adhanCount,
+    'preCount': preCount,
     'inexact': inexact,
     'failed': failed,
     'firstWhen': firstWhen?.toIso8601String(),
@@ -58,6 +68,8 @@ class AdhanScheduleResult {
         value is String ? DateTime.tryParse(value) : null;
     return AdhanScheduleResult(
       scheduled: (json['scheduled'] as num?)?.toInt() ?? 0,
+      adhanCount: (json['adhanCount'] as num?)?.toInt() ?? 0,
+      preCount: (json['preCount'] as num?)?.toInt() ?? 0,
       inexact: (json['inexact'] as num?)?.toInt() ?? 0,
       failed: (json['failed'] as num?)?.toInt() ?? 0,
       firstWhen: parse(json['firstWhen']),
@@ -152,6 +164,8 @@ class AdhanScheduler {
     await _ensureChannels(plugin, channelId, sound);
 
     var scheduled = 0;
+    var adhanCount = 0;
+    var preCount = 0;
     var inexact = 0;
     var failed = 0;
     String? firstError;
@@ -212,12 +226,19 @@ class AdhanScheduler {
       }
 
       scheduled++;
+      if (alarm.isPre) {
+        preCount++;
+      } else {
+        adhanCount++;
+      }
       if (usedInexact) inexact++;
       firstWhen ??= alarm.when;
     }
 
     final result = AdhanScheduleResult(
       scheduled: scheduled,
+      adhanCount: adhanCount,
+      preCount: preCount,
       inexact: inexact,
       failed: failed,
       firstWhen: firstWhen,

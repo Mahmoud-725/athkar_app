@@ -115,10 +115,12 @@ void main() {
       'adhan_schedule_ok_light',
       enabled: true,
       status: AdhanScheduleResult(
-        scheduled: 5,
+        scheduled: 7,
+        adhanCount: 5,
+        preCount: 2,
         inexact: 0,
         failed: 0,
-        firstWhen: DateTime(2026, 12, 17, 16, 58),
+        firstWhen: DateTime(2026, 12, 17, 16, 48),
         at: DateTime(2026, 12, 17, 15, 30),
       ),
     );
