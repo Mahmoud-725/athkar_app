@@ -8,6 +8,8 @@
     <!-- أندرويد 13+: تطبيق المنبهات بياخد إذن المنبهات الدقيقة تلقائيًا بدل
          ما المستخدم يدور عليه في الإعدادات. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <!-- استثناء التطبيق من تحسين البطارية (بطلب من المستخدم) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <!-- حساب المواقيت على موقع الجهاز (بيتطلب وقت الحاجة بس) -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>

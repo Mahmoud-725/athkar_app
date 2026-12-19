@@ -14,6 +14,7 @@ class DiagnosticsStatus {
     required this.deviceNow,
     required this.timeZoneId,
     required this.tzOffsetMinutes,
+    required this.lastSettingsAction,
   });
 
   /// إذن المنبهات الدقيقة (canScheduleExactAlarms).
@@ -43,6 +44,9 @@ class DiagnosticsStatus {
   /// فرق التوقيت الحالي عن UTC بالدقايق.
   final int tzOffsetMinutes;
 
+  /// نتيجة آخر محاولة تفتيح شاشة إعدادات: request / settings / app / failed.
+  final String lastSettingsAction;
+
   /// هل آخر اختبار وصل بعد ما اتضبط؟
   bool get testArrived {
     final scheduled = testScheduledAt;
@@ -70,6 +74,7 @@ class DiagnosticsStatus {
       deviceNow: time(map['nowMillis']),
       timeZoneId: (map['timeZoneId'] as String?) ?? '',
       tzOffsetMinutes: (map['tzOffsetMinutes'] as int?) ?? 0,
+      lastSettingsAction: (map['lastSettingsAction'] as String?) ?? '',
     );
   }
 }
@@ -112,12 +117,14 @@ Future<void> openExactAlarmSettings() async {
   }
 }
 
-Future<void> openBatterySettings() async {
+/// بيرجع المسار اللي اتفتح: request / settings / app / failed.
+Future<String> openBatterySettings() async {
   try {
-    await _channel.invokeMethod<bool>('openBatterySettings');
+    final result = await _channel.invokeMethod<String>('openBatterySettings');
+    return result ?? 'failed';
   } on PlatformException {
-    // الجهاز مش بيدعم الشاشة دي.
+    return 'failed';
   } on MissingPluginException {
-    // مفيش قناة (اختبار).
+    return 'failed';
   }
 }

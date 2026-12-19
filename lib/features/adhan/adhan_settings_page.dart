@@ -4,6 +4,7 @@ import '../../core/theme/app_spacing.dart';
 
 import '../../core/system/audio_channel.dart';
 import '../../core/system/diagnostics_channel.dart';
+import 'data/adhan_debug_log.dart';
 import 'data/adhan_scheduler.dart';
 import '../../core/system/system_settings.dart';
 import '../../core/theme/app_palette.dart';
@@ -50,6 +51,8 @@ class AdhanSettingsPage extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           const _PermissionBanner(),
+          const _BatteryCard(),
+          const _OemCard(),
           const _ScheduleStatusCard(),
           const SizedBox(height: 12),
           const _DiagnosticsCard(),
@@ -906,6 +909,7 @@ class _DiagnosticsCard extends StatefulWidget {
 
 class _DiagnosticsCardState extends State<_DiagnosticsCard> {
   DiagnosticsStatus? _status;
+  List<String> _log = const <String>[];
   bool _loading = true;
   bool _scheduling = false;
 
@@ -917,9 +921,11 @@ class _DiagnosticsCardState extends State<_DiagnosticsCard> {
 
   Future<void> _load() async {
     final status = await readDiagnostics();
+    final log = await AdhanDebugLog.tail(count: 4);
     if (!mounted) return;
     setState(() {
       _status = status;
+      _log = log;
       _loading = false;
     });
   }
@@ -1064,6 +1070,23 @@ class _DiagnosticsCardState extends State<_DiagnosticsCard> {
                 label: const Text('اختبار جدولة (بعد دقيقتين)'),
               ),
             ),
+            if (_log.isNotEmpty) ...<Widget>[
+              const SizedBox(height: 6),
+              Text(
+                'آخر أحداث الجدولة',
+                style: text.labelSmall?.copyWith(color: palette.textMuted),
+              ),
+              const SizedBox(height: 2),
+              for (final line in _log)
+                Text(
+                  line,
+                  textDirection: TextDirection.ltr,
+                  style: text.labelSmall?.copyWith(
+                    color: palette.textMuted,
+                    fontFamily: 'monospace',
+                  ),
+                ),
+            ],
             const SizedBox(height: 4),
             Text(
               'الاختبار بيستخدم نفس منبهات النظام الدقيقة. لو «لسه موصلش» بعد '
@@ -1072,6 +1095,152 @@ class _DiagnosticsCardState extends State<_DiagnosticsCard> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// تحذير استثناء البطارية: من غيره النظام ممكن يقتل منبهات التطبيق.
+class _BatteryCard extends StatefulWidget {
+  const _BatteryCard();
+
+  @override
+  State<_BatteryCard> createState() => _BatteryCardState();
+}
+
+class _BatteryCardState extends State<_BatteryCard> {
+  bool? _exempt;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final status = await readDiagnostics();
+    if (!mounted) return;
+    setState(() => _exempt = status?.ignoringBatteryOptimizations);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_exempt != false) return const SizedBox.shrink();
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: palette.cardHigh,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.gold),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Row(
+            children: <Widget>[
+              Icon(Icons.battery_alert_outlined, color: palette.gold),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'التطبيق مش مستثنى من تحسين البطارية',
+                  style: text.titleSmall,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'من غير الاستثناء ده، أندرويد ممكن يقتل منبهات التطبيق وهو مقفول '
+            'فالأذان والتذكير ما يوصلوش. فعّله مرة واحدة.',
+            style: text.bodySmall?.copyWith(color: palette.textMuted),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final result = await openBatterySettings();
+              await AdhanDebugLog.add('battery settings open: $result');
+              if (!mounted) return;
+              await _load();
+              if (result == 'failed') {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text(
+                      'مش قادر أفتح شاشة الاستثناء على الجهاز ده. افتحها من '
+                      'إعدادات النظام > التطبيقات > رفيق > البطارية.',
+                    ),
+                  ),
+                );
+              }
+            },
+            icon: const Icon(Icons.battery_saver_outlined, size: 18),
+            label: const Text('استثناء من تحسين البطارية'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// خطوات الشركات: أندرويد القياسي مش كفاية على Honor/Huawei/Xiaomi/Oppo/Vivo.
+class _OemCard extends StatelessWidget {
+  const _OemCard();
+
+  static const List<(String, String)> _steps = <(String, String)>[
+    ('Honor / Huawei', 'إعدادات > البطارية > تشغيل التطبيقات في الخلفية > رفيق: '
+        'إدارة يدوية + السماح بالتشغيل التلقائي، واستهلاك الطاقة: بدون قيود.'),
+    ('Xiaomi / Redmi', 'الإعدادات > التطبيقات > رفيق > التشغيل التلقائي: شغّله، '
+        'وتوفير الطاقة: بدون قيود، وقفل التطبيق في قائمة التطبيقات الحديثة.'),
+    ('Oppo / Realme', 'الإعدادات > البطارية > تحسين البطارية > رفيق: اسمح '
+        'بالتشغيل في الخلفية، وشيله من قائمة التنظيف التلقائي.'),
+    ('Vivo', 'الإعدادات > البطارية > استهلاك الطاقة في الخلفية > رفيق: اسمح.'),
+    ('Samsung', 'الإعدادات > العناية بالبطارية > الحدود > التطبيقات النايمة: '
+        'شيل رفيق من القائمة.'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: palette.outline),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          shape: const Border(),
+          collapsedShape: const Border(),
+          title: Text('إعدادات الشركة (مهمة)', style: text.titleSmall),
+          subtitle: Text(
+            'بعض الموبايلات بتقتل التطبيق من نفسها. الإعدادات دي بتخلي '
+            'المنبهات توصل.',
+            style: text.bodySmall?.copyWith(color: palette.textMuted),
+          ),
+          children: <Widget>[
+            for (final step in _steps)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      step.$1,
+                      style: text.labelLarge?.copyWith(color: palette.gold),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(step.$2, style: text.bodySmall),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

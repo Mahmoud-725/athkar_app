@@ -252,11 +252,7 @@ class MainActivity : FlutterActivity() {
                             android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                         ),
                     )
-                    "openBatterySettings" -> result.success(
-                        openSystemIntent(
-                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        ),
-                    )
+                    "openBatterySettings" -> result.success(openBatteryExemption())
                     else -> result.notImplemented()
                 }
             }
@@ -282,6 +278,8 @@ class MainActivity : FlutterActivity() {
             "testScheduledAt" to prefs.getLong(AdhanTestReceiver.KEY_SCHEDULED_AT, 0L),
             "testFiredAt" to prefs.getLong(AdhanTestReceiver.KEY_FIRED_AT, 0L),
             // ساعة الجهاز نفسها: لو مظبوطة غلط كل المنبهات بتضرب في وقت تاني.
+            "lastSettingsAction" to
+                prefs.getString("settings.lastAction", ""),
             "nowMillis" to System.currentTimeMillis(),
             "timeZoneId" to java.util.TimeZone.getDefault().id,
             "tzOffsetMinutes" to
@@ -351,6 +349,45 @@ class MainActivity : FlutterActivity() {
         } catch (_: Throwable) {
             false
         }
+    }
+
+    /// فتح شاشة استثناء البطارية، مع بدائل لو الجهاز مش بيدعم الشاشة الأولى.
+    /// بيرجع اسم المسار اللي اشتغل، أو "failed".
+    private fun openBatteryExemption(): String {
+        val candidates = listOf(
+            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS to
+                "request",
+            android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS to
+                "settings",
+            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS to "app",
+        )
+        for ((action, tag) in candidates) {
+            val opened = try {
+                startActivity(
+                    Intent(action).apply {
+                        data = android.net.Uri.parse("package:$packageName")
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    },
+                )
+                true
+            } catch (_: Throwable) {
+                false
+            }
+            if (opened) {
+                recordSettingsAction(tag)
+                return tag
+            }
+        }
+        recordSettingsAction("failed")
+        return "failed"
+    }
+
+    private fun recordSettingsAction(result: String) {
+        getSharedPreferences(AdhanTestReceiver.PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString("settings.lastAction", result)
+            .putLong("settings.lastActionAt", System.currentTimeMillis())
+            .apply()
     }
 
     private fun openSystemIntent(action: String): Boolean {

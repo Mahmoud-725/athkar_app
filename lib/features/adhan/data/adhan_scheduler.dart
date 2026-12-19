@@ -11,6 +11,7 @@ import '../../prayer/domain/prayer_models.dart';
 import '../domain/adhan_plan.dart';
 import '../domain/adhan_settings.dart';
 import '../domain/adhan_sound.dart';
+import 'adhan_debug_log.dart';
 
 /// نتيجة آخر محاولة جدولة. بتتحفظ وبتتعرض في شاشة الأذان عشان الفشل ما
 /// يبقاش صامت زي ما كان.
@@ -111,7 +112,10 @@ class AdhanScheduler {
 
   /// قناة تذكير كل صلاة. معرّف جديد لكل صلاة لأن أندرويد مش بيسمح بتغيير
   /// صوت قناة اتعملت خلاص، وكل صلاة ليها صوتها.
-  static String preChannelIdFor(PrayerSlot slot) => 'adhan_pre_${slot.name}_v1';
+  /// اتغيّر لـ v2 لأن القنوات القديمة اتعملت من غير صوت في مسار إعادة
+  /// الجدولة في الخلفية (مكان ما القناة الأصلية مش متاحة)، وأندرويد مش
+  /// بيسمح بتغيير صوت قناة اتعملت.
+  static String preChannelIdFor(PrayerSlot slot) => 'adhan_pre_${slot.name}_v2';
 
   /// اسم الملف المدمج لصوت تذكير الصلاة (res/raw/pre_fajr …).
   static String preRawNameFor(PrayerSlot slot) => 'pre_${slot.name}';
@@ -163,12 +167,14 @@ class AdhanScheduler {
     final plugin = await _ensure();
     await cancelAll();
 
+    await AdhanDebugLog.add('reschedule start');
     final alarms = planAdhanAlarms(
       days: days,
       settings: settings,
       now: DateTime.now(),
     );
     if (alarms.isEmpty) {
+      await AdhanDebugLog.add('reschedule done: no alarms planned');
       final result = AdhanScheduleResult(
         scheduled: 0,
         inexact: 0,
@@ -273,6 +279,10 @@ class AdhanScheduler {
       }
     }
 
+    await AdhanDebugLog.add(
+      'reschedule done: scheduled=$scheduled adhan=$adhanCount pre=$preCount '
+      'inexact=$inexact failed=$failed',
+    );
     final result = AdhanScheduleResult(
       scheduled: scheduled,
       adhanCount: adhanCount,
@@ -423,9 +433,11 @@ class AdhanScheduler {
   /// صوت تذكير الصلاة: الملف المدمج بتاعها لو موجود، وإلا null (يعني
   /// الصوت الافتراضي للنظام) — عمره ما يبقى صامت من غير ما المستخدم يطلب.
   Future<AndroidNotificationSound?> _preSound(PrayerSlot slot) async {
-    final name = preRawNameFor(slot);
-    if (!await hasRawSound(name)) return null;
-    return RawResourceAndroidNotificationSound(name);
+    // بنستخدم الملف المدمج على طول من غير أي فحص وقت التشغيل: الفحص كان
+    // بيرجع «مش موجود» في مسار إعادة الجدولة في الخلفية (مفيش MethodChannel
+    // هناك)، فالقناة كانت بتتعمل صامتة للأبد. الملفات مضمونة في الـ APK
+    // بملف keep.xml.
+    return RawResourceAndroidNotificationSound(preRawNameFor(slot));
   }
 
   /// تذكير ما قبل الأذان: صوت قصير «اقتربت صلاة …» بتاع الصلاة نفسها،

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../features/adhan/data/adhan_scheduler.dart';
+import '../../features/adhan/data/adhan_debug_log.dart';
 import '../../features/adhan/domain/adhan_settings.dart';
 import '../../features/prayer/domain/prayer_models.dart';
 import '../../features/prayer/providers/prayer_providers.dart';
@@ -22,6 +23,7 @@ final List<Function> bootEntrypoints = <Function>[adhanBootReschedule];
 @pragma('vm:entry-point')
 Future<void> adhanBootReschedule() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AdhanDebugLog.add('boot/time reschedule entrypoint called');
   try {
     await ensureTimezones();
     final prefs = await SharedPreferences.getInstance();
