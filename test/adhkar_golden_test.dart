@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:athkar_app/core/theme/app_theme.dart';
 import 'package:athkar_app/features/adhkar/adhkar_page.dart';
+import 'package:athkar_app/features/adhkar/domain/adhkar_text_settings.dart';
 import 'package:athkar_app/features/adhkar/domain/dhikr.dart';
 import 'package:athkar_app/features/adhkar/providers/adhkar_providers.dart';
 
@@ -55,11 +56,28 @@ class _FixedCounts extends DhikrCounterNotifier {
   Map<String, int> build() => seed;
 }
 
-Widget _harness(ThemeData theme, {Map<String, int> counts = const <String, int>{}}) {
+/// إعداد خط مثبّت للرندر.
+class _FixedTextSettings extends AdhkarTextSettingsNotifier {
+  _FixedTextSettings(this.value);
+
+  final AdhkarTextSettings value;
+
+  @override
+  AdhkarTextSettings build() => value;
+}
+
+Widget _harness(
+  ThemeData theme, {
+  Map<String, int> counts = const <String, int>{},
+  AdhkarTextSettings textSettings = const AdhkarTextSettings(),
+}) {
   return ProviderScope(
     overrides: [
       adhkarDataProvider.overrideWith((ref) async => _sampleCollections),
       dhikrCountsProvider.overrideWith(() => _FixedCounts(counts)),
+      adhkarTextSettingsProvider.overrideWith(
+        () => _FixedTextSettings(textSettings),
+      ),
     ],
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
@@ -98,6 +116,53 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/$name.png'),
     );
+  }
+
+  Future<void> shootText(
+    WidgetTester tester,
+    ThemeData theme,
+    String name,
+    AdhkarTextSettings settings, {
+    bool openSheet = false,
+  }) async {
+    setPhoneSurface(tester);
+    await tester.pumpWidget(
+      _harness(theme, textSettings: settings),
+    );
+    await tester.pumpAndSettle();
+    if (openSheet) {
+      await tester.tap(find.byTooltip('حجم الخط'));
+      await tester.pumpAndSettle();
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/$name.png'),
+    );
+  }
+
+  for (final theme in <String, ThemeData>{
+    'light': AppTheme.light,
+    'dark': AppTheme.dark,
+  }.entries) {
+    for (final size in AdhkarTextSize.values) {
+      testWidgets('adhkar text ${size.name} ${theme.key}', (tester) async {
+        await shootText(
+          tester,
+          theme.value,
+          'adhkar_text_${size.name}_${theme.key}',
+          AdhkarTextSettings(size: size),
+        );
+      });
+    }
+    testWidgets('adhkar text sheet ${theme.key}', (tester) async {
+      await shootText(
+        tester,
+        theme.value,
+        'adhkar_text_sheet_${theme.key}',
+        const AdhkarTextSettings(size: AdhkarTextSize.large, bold: true),
+        openSheet: true,
+      );
+    });
   }
 
   testWidgets('adhkar light', (tester) async {

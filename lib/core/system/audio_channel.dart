@@ -40,6 +40,18 @@ Future<void> stopSound() async {
   }
 }
 
+/// بيتنادى لما الصوت اللي شغّال يخلص لوحده (مش لما المستخدم يوقفه).
+void setSoundCompletedHandler(void Function()? handler) {
+  _channel.setMethodCallHandler(
+    handler == null
+        ? null
+        : (call) async {
+            if (call.method == 'onCompleted') handler();
+            return null;
+          },
+  );
+}
+
 class PickedAudio {
   const PickedAudio({required this.path, required this.name});
 

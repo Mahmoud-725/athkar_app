@@ -111,6 +111,7 @@ class AdhanSettings {
   /// الاسم اللي المستخدم شافه للملف المخصص.
   final String? customSoundName;
 
+
   static const List<PrayerSlot> prayers = <PrayerSlot>[
     PrayerSlot.fajr,
     PrayerSlot.dhuhr,

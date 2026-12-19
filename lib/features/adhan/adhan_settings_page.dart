@@ -649,15 +649,32 @@ class _SoundCard extends StatefulWidget {
 class _SoundCardState extends State<_SoundCard> {
   bool _playing = false;
 
+  /// بيميّز كل تشغيل عن اللي بعده: لو المستخدم داس إيقاف والتشغيل لسه
+  /// بيرجع، بنلغي التشغيل بدل ما الصوت يبدأ بعد الإيقاف.
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    setSoundCompletedHandler(_onCompleted);
+  }
+
+  void _onCompleted() {
+    if (!mounted) return;
+    setState(() => _playing = false);
+  }
+
   @override
   void dispose() {
     // التجربة ما تفضلش شغالة بعد ما المستخدم يسيب الشاشة.
+    setSoundCompletedHandler(null);
     stopSound();
     super.dispose();
   }
 
   Future<void> _preview() async {
     final settings = widget.settings;
+    final generation = ++_generation;
     setState(() => _playing = true);
     final ok = settings.sound.isCustom
         ? await playSoundFile(settings.customSoundPath ?? '')
@@ -665,19 +682,22 @@ class _SoundCardState extends State<_SoundCard> {
           settings.sound.rawName ?? AdhanSound.defaultSound.rawName ?? '',
         );
     if (!mounted) return;
-    // الصوت بيقف لوحده لما يخلص، بس بنرجّع الحالة بعد مدة قصيرة عشان
-    // الزرار ما يفضلش شكله شغّال.
-    await Future<void>.delayed(const Duration(seconds: 3));
-    if (!mounted) return;
-    setState(() => _playing = false);
-    if (!ok && mounted) {
+    // المستخدم داس إيقاف قبل ما نداء التشغيل يرجع: منسيبش الصوت يكمل.
+    if (generation != _generation) {
+      await stopSound();
+      return;
+    }
+    if (!ok) {
+      setState(() => _playing = false);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('مش قادر أشغّل الصوت ده.')),
       );
     }
+    // الحالة بتفضل «شغّال» لحد ما الصوت يخلص لوحده أو المستخدم يوقفه.
   }
 
   Future<void> _stop() async {
+    _generation++;
     await stopSound();
     if (!mounted) return;
     setState(() => _playing = false);

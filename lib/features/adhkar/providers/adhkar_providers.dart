@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/providers/clock_providers.dart';
 import '../data/adhkar_repository.dart';
 import '../data/adhkar_store.dart';
+import '../domain/adhkar_text_settings.dart';
 import '../domain/dhikr.dart';
 
 final adhkarRepositoryProvider = Provider<AdhkarRepository>(
@@ -36,6 +40,54 @@ final adhkarPeriodProvider =
     );
 
 final adhkarStoreProvider = Provider<AdhkarStore>((ref) => const AdhkarStore());
+
+/// حجم وسُمك خط نص الذكر. بيتحفظ على الجهاز وبيتطبق على كل الذكر.
+class AdhkarTextSettingsNotifier extends Notifier<AdhkarTextSettings> {
+  static const String _key = AdhkarTextSettings.prefsKey;
+
+  @override
+  AdhkarTextSettings build() {
+    _restore();
+    return const AdhkarTextSettings();
+  }
+
+  Future<void> _restore() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_key);
+      if (raw == null) return;
+      state = AdhkarTextSettings.fromJson(
+        jsonDecode(raw) as Map<String, dynamic>,
+      );
+    } catch (_) {
+      // التخزين مش متاح أو المحفوظ تالف: بنكمل بالافتراضي.
+    }
+  }
+
+  Future<void> setSize(AdhkarTextSize size) async {
+    state = state.copyWith(size: size);
+    await _persist();
+  }
+
+  Future<void> setBold(bool bold) async {
+    state = state.copyWith(bold: bold);
+    await _persist();
+  }
+
+  Future<void> _persist() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_key, jsonEncode(state.toJson()));
+    } catch (_) {
+      // مش مشكلة: الإعداد بيفضل شغّال في الجلسة دي.
+    }
+  }
+}
+
+final adhkarTextSettingsProvider =
+    NotifierProvider<AdhkarTextSettingsNotifier, AdhkarTextSettings>(
+      AdhkarTextSettingsNotifier.new,
+    );
 
 /// عدّاد كل ذكر: dhikrId -> عدد المرات اللي اتقالت.
 ///

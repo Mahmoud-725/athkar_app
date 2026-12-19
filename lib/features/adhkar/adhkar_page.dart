@@ -6,6 +6,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_palette.dart';
 import '../../core/theme/app_typography.dart';
 import '../../core/utils/arabic_digits.dart';
+import 'domain/adhkar_text_settings.dart';
 import 'domain/dhikr.dart';
 import 'painters/dots_background_painter.dart';
 import 'providers/adhkar_providers.dart';
@@ -22,7 +23,19 @@ class AdhkarPage extends ConsumerWidget {
     final collectionAsync = ref.watch(adhkarCollectionProvider(period));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('الأذكار')),
+      appBar: AppBar(
+        title: const Text('الأذكار'),
+        actions: <Widget>[
+          IconButton(
+            tooltip: 'حجم الخط',
+            onPressed: () => _showTextSheet(context),
+            icon: const Text(
+              'أ',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
       body: Stack(
         children: <Widget>[
           Positioned.fill(
@@ -204,6 +217,7 @@ class _DhikrCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
+    final type = ref.watch(adhkarTextSettingsProvider);
     final count = ref.watch(dhikrCountsProvider)[dhikr.id] ?? 0;
     final finished = count >= dhikr.repeat;
     final notifier = ref.read(dhikrCountsProvider.notifier);
@@ -239,6 +253,8 @@ class _DhikrCard extends ConsumerWidget {
                 dhikr.text,
                 style: text.bodyLarge?.copyWith(
                   fontFamily: AppTypography.adhkar,
+                  fontSize: type.fontSize,
+                  fontWeight: type.fontWeight,
                   height: 2,
                 ),
                 textAlign: TextAlign.center,
@@ -377,6 +393,112 @@ class _ErrorCard extends StatelessWidget {
             TextButton(onPressed: onRetry, child: const Text('إعادة المحاولة')),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// ورقة التحكم في حجم وسُمك خط الذكر.
+Future<void> _showTextSheet(BuildContext context) {
+  final palette = Theme.of(context).extension<AppPalette>()!;
+  return showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    backgroundColor: palette.card,
+    builder: (_) => const _AdhkarTextSheet(),
+  );
+}
+
+class _AdhkarTextSheet extends ConsumerWidget {
+  const _AdhkarTextSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = Theme.of(context).extension<AppPalette>()!;
+    final text = Theme.of(context).textTheme;
+    final type = ref.watch(adhkarTextSettingsProvider);
+    final notifier = ref.read(adhkarTextSettingsProvider.notifier);
+
+    Widget chip({required String label, required bool active, required VoidCallback onTap}) {
+      return ChoiceChip(
+        label: Text(label),
+        selected: active,
+        showCheckmark: false,
+        onSelected: (_) => onTap(),
+        labelStyle: text.labelLarge?.copyWith(
+          color: active ? palette.gold : palette.textMuted,
+          fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+        ),
+        selectedColor: palette.gold.withValues(alpha: 0.14),
+        backgroundColor: palette.cardHigh,
+        side: BorderSide(color: active ? palette.gold : palette.outline),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(16, 0, 16, AppLayout.contentBottomPadding(context)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          Text('حجم خط الأذكار', style: text.titleMedium),
+          const SizedBox(height: 4),
+          Text(
+            'بيتطبق على نص الذكر في كل المجموعات.',
+            style: text.bodySmall?.copyWith(color: palette.textMuted),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: <Widget>[
+              for (final size in AdhkarTextSize.values)
+                chip(
+                  label: size.arabicTitle,
+                  active: type.size == size,
+                  onTap: () => notifier.setSize(size),
+                ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Text('سُمك الخط', style: text.labelLarge),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            children: <Widget>[
+              chip(
+                label: 'عادي',
+                active: !type.bold,
+                onTap: () => notifier.setBold(false),
+              ),
+              chip(
+                label: 'عريض',
+                active: type.bold,
+                onTap: () => notifier.setBold(true),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+            decoration: BoxDecoration(
+              color: palette.cardHigh,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: palette.outline),
+            ),
+            child: Text(
+              'سبحان الله وبحمده، سبحان الله العظيم.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontFamily: AppTypography.adhkar,
+                fontSize: type.fontSize,
+                fontWeight: type.fontWeight,
+                height: 2,
+                color: Theme.of(context).colorScheme.onSurface,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

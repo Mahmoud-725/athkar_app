@@ -24,6 +24,7 @@ class MainActivity : FlutterActivity() {
     private val locationChannelName = "athkar/location"
 
     private var player: MediaPlayer? = null
+    private var audioChannel: MethodChannel? = null
     private var pendingPick: MethodChannel.Result? = null
     private val pickRequestCode = 4711
 
@@ -73,8 +74,12 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, audioChannelName)
-            .setMethodCallHandler { call, result ->
+        val audio = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            audioChannelName,
+        )
+        audioChannel = audio
+        audio.setMethodCallHandler { call, result ->
                 when (call.method) {
                     "playRaw" -> {
                         val name = call.argument<String>("name")
@@ -87,6 +92,7 @@ class MainActivity : FlutterActivity() {
                             } else {
                                 stopPlayer()
                                 player = MediaPlayer.create(this, resId)
+                                attachPlayer(player)
                                 player?.start()
                                 result.success(true)
                             }
@@ -104,6 +110,7 @@ class MainActivity : FlutterActivity() {
                                     prepare()
                                     start()
                                 }
+                                attachPlayer(player)
                                 result.success(true)
                             } catch (e: Exception) {
                                 result.error("play_failed", e.message, null)
@@ -190,6 +197,18 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    /// بيعرّف Flutter إن الصوت خلص لوحده، عشان زرار «إيقاف» يرجع «تجربة»
+    /// في الوقت الصح بدل ما يخمّن بعد ٣ ثواني.
+    private fun attachPlayer(mp: MediaPlayer?) {
+        mp?.setOnCompletionListener { finished ->
+            if (player === finished) {
+                player = null
+                finished.release()
+                runOnUiThread { audioChannel?.invokeMethod("onCompleted", null) }
+            }
+        }
     }
 
     private fun startAudioPicker() {
