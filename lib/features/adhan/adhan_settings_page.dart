@@ -449,6 +449,8 @@ class _DefaultsCard extends StatelessWidget {
             alert: defaults,
             palette: palette,
             onChanged: onChanged,
+            slot: PrayerSlot.fajr,
+            showMode: false,
           ),
         ],
       ),
@@ -518,6 +520,7 @@ class _PrayerAlertCard extends StatelessWidget {
               alert: alert,
               palette: palette,
               onChanged: onChanged,
+              slot: slot,
               showMode: true,
             ),
           ],
@@ -556,12 +559,14 @@ class _AlertEditor extends StatelessWidget {
     required this.alert,
     required this.palette,
     required this.onChanged,
+    required this.slot,
     this.showMode = true,
   });
 
   final PrayerAlert alert;
   final AppPalette palette;
   final ValueChanged<PrayerAlert> onChanged;
+  final PrayerSlot slot;
   final bool showMode;
 
   @override
@@ -604,6 +609,8 @@ class _AlertEditor extends StatelessWidget {
           children: <Widget>[
             Text('تذكير قبل الأذان', style: text.bodySmall),
             const Spacer(),
+            if (alert.preMinutes > 0 && showMode)
+              _PrePreviewButton(slot: slot, palette: palette),
             DropdownButton<int>(
               value: alert.preMinutes,
               underline: const SizedBox.shrink(),
@@ -824,6 +831,63 @@ class _SoundTile extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// تجربة صوت تذكير الصلاة: بيسمّع ملف «اقتربت صلاة …» بتاع الصلاة دي.
+/// الزرار بيفضل «إيقاف» طول ما الصوت شغّال، ويرجع «تجربة» لما يخلص أو
+/// لما المستخدم يوقفه.
+class _PrePreviewButton extends StatefulWidget {
+  const _PrePreviewButton({required this.slot, required this.palette});
+
+  final PrayerSlot slot;
+  final AppPalette palette;
+
+  @override
+  State<_PrePreviewButton> createState() => _PrePreviewButtonState();
+}
+
+class _PrePreviewButtonState extends State<_PrePreviewButton> {
+  bool _playing = false;
+
+  @override
+  void dispose() {
+    if (_playing) stopSound();
+    super.dispose();
+  }
+
+  Future<void> _toggle() async {
+    if (_playing) {
+      await stopSound();
+      if (!mounted) return;
+      setState(() => _playing = false);
+      return;
+    }
+    setState(() => _playing = true);
+    final ok = await playRawSoundAndWait(
+      AdhanScheduler.preRawNameFor(widget.slot),
+    );
+    if (!mounted) return;
+    setState(() => _playing = false);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('مش قادر أشغّل صوت التذكير.')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton.icon(
+      onPressed: _toggle,
+      icon: Icon(_playing ? Icons.stop : Icons.play_arrow, size: 16),
+      label: Text(_playing ? 'إيقاف' : 'تجربة'),
+      style: TextButton.styleFrom(
+        visualDensity: VisualDensity.compact,
+        foregroundColor: widget.palette.gold,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
       ),
     );
   }

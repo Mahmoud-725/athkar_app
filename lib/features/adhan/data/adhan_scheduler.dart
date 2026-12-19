@@ -109,10 +109,12 @@ class AdhanScheduler {
   /// مفتاح آخر نتيجة جدولة.
   static const String statusKey = 'adhan.scheduleStatus';
 
-  /// قناة تذكير ما قبل الأذان. المعرّف اتغيّر لأن أندرويد مش بيسمح بتغيير
-  /// أهمية قناة موجودة — القناة القديمة كانت بأهمية افتراضية، والقناة
-  /// الجديدة بأهمية عالية عشان التذكير يبان فعلًا في وقته.
-  static const String preChannelId = 'adhan_pre_v2';
+  /// قناة تذكير كل صلاة. معرّف جديد لكل صلاة لأن أندرويد مش بيسمح بتغيير
+  /// صوت قناة اتعملت خلاص، وكل صلاة ليها صوتها.
+  static String preChannelIdFor(PrayerSlot slot) => 'adhan_pre_${slot.name}_v1';
+
+  /// اسم الملف المدمج لصوت تذكير الصلاة (res/raw/pre_fajr …).
+  static String preRawNameFor(PrayerSlot slot) => 'pre_${slot.name}';
 
   FlutterLocalNotificationsPlugin? _plugin;
 
@@ -179,8 +181,13 @@ class AdhanScheduler {
 
     final sound = await _notificationSound(settings);
     final channelId = _channelIdFor(settings);
+    // صوت تذكير كل صلاة: ملفها المدمج، وإلا الصوت الافتراضي للنظام.
+    final preSounds = <PrayerSlot, AndroidNotificationSound?>{
+      for (final slot in AdhanSettings.prayers)
+        slot: await _preSound(slot),
+    };
     // القنوات بتتعمل قبل أي جدولة: لو مش موجودة الإشعار مش هيظهر.
-    await _ensureChannels(plugin, channelId, sound);
+    await _ensureChannels(plugin, channelId, sound, preSounds);
 
     var scheduled = 0;
     var adhanCount = 0;
@@ -198,7 +205,11 @@ class AdhanScheduler {
       if (!when.isAfter(tz.TZDateTime.now(tz.local))) continue;
 
       final details = alarm.isPre
-          ? _preDetails(settings.alertFor(alarm.slot))
+          ? _preDetails(
+              settings.alertFor(alarm.slot),
+              alarm.slot,
+              preSounds[alarm.slot],
+            )
           : _detailsFor(settings.alertFor(alarm.slot), sound, channelId);
       final title = alarm.isPre
           ? 'باقي ${alarm.preMinutes} دقيقة على ${alarm.slot.arabicName}'
@@ -306,6 +317,7 @@ class AdhanScheduler {
     FlutterLocalNotificationsPlugin plugin,
     String channelId,
     AndroidNotificationSound? sound,
+    Map<PrayerSlot, AndroidNotificationSound?> preSounds,
   ) async {
     final android = plugin
         .resolvePlatformSpecificImplementation<
@@ -332,16 +344,19 @@ class AdhanScheduler {
           playSound: false,
         ),
       );
-      await android.createNotificationChannel(
-        const AndroidNotificationChannel(
-          preChannelId,
-          'تذكير قبل الأذان',
-          description: 'تنبيه قبل وقت الصلاة بدقايق',
-          importance: Importance.high,
-          playSound: false,
-          enableVibration: true,
-        ),
-      );
+      for (final slot in AdhanSettings.prayers) {
+        await android.createNotificationChannel(
+          AndroidNotificationChannel(
+            preChannelIdFor(slot),
+            'تذكير قبل ${slot.arabicName}',
+            description: 'تنبيه قبل وقت الصلاة بدقايق',
+            importance: Importance.high,
+            playSound: true,
+            sound: preSounds[slot],
+            enableVibration: true,
+          ),
+        );
+      }
     } catch (_) {
       // لو القناة موجودة أصلًا أو الإنشاء فشل، الجدولة نفسها هتوضح.
     }
@@ -405,17 +420,29 @@ class AdhanScheduler {
     );
   }
 
-  /// تذكير ما قبل الأذان: صامت من غير صوت، بس بأهمية عالية وباهتزاز لو
-  /// المستخدم مفعّله — قبل كده كان بأهمية افتراضية ومن غير اهتزاز خالص،
-  /// فكان ممكن يعدّي من غير ما ياخد باله.
-  NotificationDetails _preDetails(PrayerAlert alert) => NotificationDetails(
+  /// صوت تذكير الصلاة: الملف المدمج بتاعها لو موجود، وإلا null (يعني
+  /// الصوت الافتراضي للنظام) — عمره ما يبقى صامت من غير ما المستخدم يطلب.
+  Future<AndroidNotificationSound?> _preSound(PrayerSlot slot) async {
+    final name = preRawNameFor(slot);
+    if (!await hasRawSound(name)) return null;
+    return RawResourceAndroidNotificationSound(name);
+  }
+
+  /// تذكير ما قبل الأذان: صوت قصير «اقتربت صلاة …» بتاع الصلاة نفسها،
+  /// بأهمية عالية وباهتزاز لو المستخدم مفعّله.
+  NotificationDetails _preDetails(
+    PrayerAlert alert,
+    PrayerSlot slot,
+    AndroidNotificationSound? sound,
+  ) => NotificationDetails(
     android: AndroidNotificationDetails(
-      preChannelId,
-      'تذكير قبل الأذان',
+      preChannelIdFor(slot),
+      'تذكير قبل ${slot.arabicName}',
       channelDescription: 'تنبيه قبل وقت الصلاة بدقايق',
       importance: Importance.high,
       priority: Priority.high,
-      playSound: false,
+      playSound: true,
+      sound: sound,
       enableVibration: alert.vibrate,
       category: AndroidNotificationCategory.reminder,
     ),

@@ -40,6 +40,36 @@ Future<void> stopSound() async {
   }
 }
 
+/// بيشغّل صوت مدمج ويرجّع لما يخلص أو يتوقف.
+/// true لو خلص لوحده، false لو اتوقف أو فشل.
+Future<bool> playRawSoundAndWait(String rawName) async {
+  try {
+    final result = await _channel.invokeMethod<bool>(
+      'playRawAwait',
+      <String, Object>{'name': rawName},
+    );
+    return result ?? false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
+/// هل فيه صوت مدمج بالاسم ده في `res/raw`؟ (مثال: pre_fajr)
+Future<bool> hasRawSound(String rawName) async {
+  try {
+    final result = await _channel.invokeMethod<bool>('hasRaw', <String, Object>{
+      'name': rawName,
+    });
+    return result ?? false;
+  } on PlatformException {
+    return false;
+  } on MissingPluginException {
+    return false;
+  }
+}
+
 /// بيتنادى لما الصوت اللي شغّال يخلص لوحده (مش لما المستخدم يوقفه).
 void setSoundCompletedHandler(void Function()? handler) {
   _channel.setMethodCallHandler(

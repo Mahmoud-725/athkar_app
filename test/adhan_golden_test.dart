@@ -96,6 +96,18 @@ void main() {
     );
   }
 
+  testWidgets('adhan pre preview scrolled', (tester) async {
+    setPhoneSurface(tester);
+    await tester.pumpWidget(_harness(AppTheme.light, enabled: true));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView), const Offset(0, -560));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/adhan_pre_preview_light.png'),
+    );
+  });
+
   testWidgets('adhan settings light', (tester) async {
     await shoot(tester, AppTheme.light, 'adhan_light');
   });

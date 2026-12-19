@@ -25,6 +25,7 @@ class MainActivity : FlutterActivity() {
 
     private var player: MediaPlayer? = null
     private var audioChannel: MethodChannel? = null
+    private var pendingPlayback: MethodChannel.Result? = null
     private var pendingPick: MethodChannel.Result? = null
     private val pickRequestCode = 4711
 
@@ -116,6 +117,38 @@ class MainActivity : FlutterActivity() {
                                 result.error("play_failed", e.message, null)
                             }
                         }
+                    }
+                    "playRawAwait" -> {
+                        // بيشغّل الصوت ويرجّع النتيجة لما يخلص (أو يتوقف)،
+                        // عشان الزرار يعرف يفضل «إيقاف» لحد ما الصوت يخلص.
+                        val name = call.argument<String>("name")
+                        val resId = if (name == null) 0 else {
+                            resources.getIdentifier(name, "raw", packageName)
+                        }
+                        if (resId == 0) {
+                            result.success(false)
+                        } else {
+                            stopPlayer()
+                            pendingPlayback = result
+                            val mp = MediaPlayer.create(this, resId)
+                            player = mp
+                            mp?.setOnCompletionListener { finished ->
+                                if (player === finished) {
+                                    player = null
+                                    finished.release()
+                                    finishPlayback(true)
+                                }
+                            }
+                            mp?.start()
+                            if (mp == null) finishPlayback(false)
+                        }
+                    }
+                    "hasRaw" -> {
+                        val name = call.argument<String>("name")
+                        val resId = if (name == null) 0 else {
+                            resources.getIdentifier(name, "raw", packageName)
+                        }
+                        result.success(resId != 0)
                     }
                     "stop" -> {
                         stopPlayer()
@@ -281,7 +314,15 @@ class MainActivity : FlutterActivity() {
         return null
     }
 
+    private fun finishPlayback(ok: Boolean) {
+        val pending = pendingPlayback ?: return
+        pendingPlayback = null
+        runOnUiThread { pending.success(ok) }
+    }
+
     private fun stopPlayer() {
+        // أي تشغيل مستني نتيجة بيتقفل هنا، عشان الواجهة ما تفضلش معلّقة.
+        finishPlayback(false)
         player?.let { current ->
             try {
                 if (current.isPlaying) current.stop()
