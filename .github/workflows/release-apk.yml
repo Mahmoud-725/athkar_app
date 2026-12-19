@@ -26,9 +26,6 @@ jobs:
         run: |
           src=$(ls -t athkar_app-src*.tar*.gz 2>/dev/null | head -1)
           if [ -n "$src" ]; then
-            # بنمسح أي ملف قديم قبل الفك، عشان الشجرة تبقى نسخة الأرشيف بالظبط
-            # وميبقاش فيه ملفات من أرشيفات سابقة بتكسر flutter analyze.
-            find . -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' ! -name 'athkar_app-src*' -exec rm -rf {} +
             tar xzf "$src" --strip-components=1
             echo "unpacked $src"
           else
@@ -60,8 +57,11 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK (arm64 only)
-        # التعتيم بيقلل حجم libapp.so (الـ APK كان بيعدي حد الـ 20 ميجا).
-        run: flutter build apk --release --target-platform android-arm64 --split-per-abi --obfuscate --split-debug-info=build/symbols
+        # من غير تعتيم ولا فصل symbols: الكود الأصلي بينادي entrypoint بالاسم
+        # (adhanBootReschedule) بعد إعادة تشغيل الموبايل، والتعتيم بيعيد تسمية
+        # الأسماء — فبنسيبه مكشوف عشان الاسم يفضل موجود ومضمون. الحجم بيكبر
+        # شوية والتسليم بيبقى على أجزاء عادي.
+        run: flutter build apk --release --target-platform android-arm64 --split-per-abi
 
       - uses: actions/upload-artifact@v4
         if: success()
