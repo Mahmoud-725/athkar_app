@@ -1,6 +1,13 @@
 package com.mahmoud.athkar_app
 
 import android.app.Activity
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.app.NotificationManager
+import android.content.ComponentName
+import android.content.Context
+import android.os.PowerManager
+import androidx.core.app.NotificationManagerCompat
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.hardware.GeomagneticField
@@ -22,6 +29,7 @@ class MainActivity : FlutterActivity() {
     private val systemChannelName = "athkar/system"
     private val audioChannelName = "athkar/audio"
     private val locationChannelName = "athkar/location"
+    private val diagnosticsChannelName = "athkar/diagnostics"
 
     private var player: MediaPlayer? = null
     private var audioChannel: MethodChannel? = null
@@ -230,6 +238,142 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, diagnosticsChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "status" -> result.success(diagnosticsStatus())
+                    "scheduleTestAlarm" -> {
+                        val seconds = call.argument<Int>("seconds") ?: 120
+                        result.success(scheduleTestAlarm(seconds))
+                    }
+                    "openExactAlarmSettings" -> result.success(
+                        openSystemIntent(
+                            android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                        ),
+                    )
+                    "openBatterySettings" -> result.success(
+                        openSystemIntent(
+                            android.provider.Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        ),
+                    )
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    /// حالة الجدولة الحقيقية من النظام نفسه، مش من تخزين التطبيق.
+    private fun diagnosticsStatus(): Map<String, Any?> {
+        val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val exact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            alarmManager.canScheduleExactAlarms()
+        } else {
+            true
+        }
+        val prefs = getSharedPreferences(AdhanTestReceiver.PREFS, Context.MODE_PRIVATE)
+        return mapOf(
+            "exactAlarmsAllowed" to exact,
+            "ignoringBatteryOptimizations" to
+                powerManager.isIgnoringBatteryOptimizations(packageName),
+            "notificationsEnabled" to
+                NotificationManagerCompat.from(this).areNotificationsEnabled(),
+            "scheduledAlarms" to countScheduledAlarms(),
+            "testScheduledAt" to prefs.getLong(AdhanTestReceiver.KEY_SCHEDULED_AT, 0L),
+            "testFiredAt" to prefs.getLong(AdhanTestReceiver.KEY_FIRED_AT, 0L),
+            // ساعة الجهاز نفسها: لو مظبوطة غلط كل المنبهات بتضرب في وقت تاني.
+            "nowMillis" to System.currentTimeMillis(),
+            "timeZoneId" to java.util.TimeZone.getDefault().id,
+            "tzOffsetMinutes" to
+                java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60000,
+        )
+    }
+
+    /// عدد المنبهات اللي AlarmManager عنده فعلًا دلوقتي (مش اللي التطبيق فاكره).
+    private fun countScheduledAlarms(): Int {
+        val receiverClass = try {
+            Class.forName(
+                "com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver",
+            )
+        } catch (_: Throwable) {
+            return -1
+        }
+        val intent = Intent(this, receiverClass)
+        var count = 0
+        for (day in 0 until 7) {
+            for (slot in 0 until 6) {
+                for (base in intArrayOf(2000, 2100)) {
+                    val id = base + day * 10 + slot
+                    val pending = PendingIntent.getBroadcast(
+                        this,
+                        id,
+                        intent,
+                        PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+                    )
+                    if (pending != null) count++
+                }
+            }
+        }
+        return count
+    }
+
+    private fun scheduleTestAlarm(seconds: Int): Boolean {
+        return try {
+            val alarmManager = getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val whenMillis = System.currentTimeMillis() + seconds * 1000L
+            val pending = PendingIntent.getBroadcast(
+                this,
+                AdhanTestReceiver.REQUEST_CODE,
+                Intent(this, AdhanTestReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !alarmManager.canScheduleExactAlarms()
+            ) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    whenMillis,
+                    pending,
+                )
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    whenMillis,
+                    pending,
+                )
+            }
+            getSharedPreferences(AdhanTestReceiver.PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putLong(AdhanTestReceiver.KEY_SCHEDULED_AT, System.currentTimeMillis())
+                .putLong(AdhanTestReceiver.KEY_FOR, whenMillis)
+                .apply()
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun openSystemIntent(action: String): Boolean {
+        return try {
+            startActivity(
+                Intent(action).apply {
+                    data = android.net.Uri.parse("package:$packageName")
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                },
+            )
+            true
+        } catch (_: Throwable) {
+            try {
+                startActivity(
+                    Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                        .setData(android.net.Uri.parse("package:$packageName"))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+                true
+            } catch (_: Throwable) {
+                false
+            }
+        }
     }
 
     /// بيعرّف Flutter إن الصوت خلص لوحده، عشان زرار «إيقاف» يرجع «تجربة»

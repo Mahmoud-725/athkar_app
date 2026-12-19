@@ -10,7 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 const String kToday = '2026-12-19';
 const String kYesterday = '2026-12-18';
 
-ProviderContainer _container() {
+/// بيعمل الحاوية وبيستنى «تاريخ اليوم» يوصل من الـ stream قبل أي قراءة،
+/// عشان الاختبار ما يقعش على تاريخ الجهاز الحقيقي.
+Future<ProviderContainer> _container() async {
   final container = ProviderContainer(
     overrides: [
       todayProvider.overrideWith(
@@ -19,6 +21,8 @@ ProviderContainer _container() {
     ],
   );
   addTearDown(container.dispose);
+  container.listen(todayProvider, (_, _) {});
+  await _settle();
   return container;
 }
 
@@ -34,7 +38,7 @@ void main() {
         'c': <String, int>{'a': 2, 'b': 1},
       }),
     });
-    final container = _container();
+    final container = await _container();
     container.read(dhikrCountsProvider);
     await _settle();
     expect(container.read(dhikrCountsProvider), <String, int>{'a': 2, 'b': 1});
@@ -42,7 +46,7 @@ void main() {
 
   test('العدّاد بيتحفظ أول ما يتزوّد', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final container = _container();
+    final container = await _container();
     container.read(dhikrCountsProvider);
     await _settle();
 
@@ -62,7 +66,7 @@ void main() {
         'c': <String, int>{'a': 5},
       }),
     });
-    final container = _container();
+    final container = await _container();
     container.read(dhikrCountsProvider);
     await _settle();
 
@@ -74,7 +78,7 @@ void main() {
 
   test('العدّاد بيقف عند عدد الذكر', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
-    final container = _container();
+    final container = await _container();
     container.read(dhikrCountsProvider);
     await _settle();
 
