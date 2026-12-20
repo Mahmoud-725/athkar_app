@@ -97,5 +97,7 @@ jobs:
             echo "size=$SIZE"
             echo "sha256=$SHA"
             echo "signed_url=$SIGNED"
+            # GitHub بيخفي الـjwt في اللينك الموقّع لما يظهر في الملخص، فبنطلعه base64 كمان
+            echo "signed_url_b64=$(printf '%s' "$SIGNED" | base64 -w0)"
           } >> "$GITHUB_STEP_SUMMARY"
           echo "sha256=$SHA size=$SIZE"
