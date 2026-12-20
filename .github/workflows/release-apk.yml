@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 jobs:
   build:
@@ -22,6 +23,7 @@ jobs:
 
       # مهم: لازم يفك الأرشيف بنفسه. قبل كده كان بيبني الشجرة زي ما هي،
       # والأرشيف بيتفك في build-apk بس، فالـ release كان بيطلع بكود الخطوة اللي قبلها.
+
       - name: Unpack project sources
         run: |
           src=$(ls -t athkar_app-src*.tar*.gz 2>/dev/null | head -1)
@@ -31,6 +33,21 @@ jobs:
           else
             echo "no archive, building the tree as committed"
           fi
+
+      # مساحة الـ artifacts في الحساب محدودة (500 ميجا) وبتتملي من التشغيلات القديمة،
+      # وGitHub بيرفض رفع أي ملف جديد لما تتملي. بنفضّي الـ artifacts القديمة قبل الرفع.
+      - name: Free artifact storage
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh api --paginate "/repos/${{ github.repository }}/actions/artifacts?per_page=100" \
+            --jq '.artifacts[] | select(.expired == false) | .id' \
+          | while read -r id; do
+              [ -n "$id" ] || continue
+              echo "deleting artifact $id"
+              gh api -X DELETE "/repos/${{ github.repository }}/actions/artifacts/$id" >/dev/null || true
+            done
+          echo "remaining artifacts: $(gh api "/repos/${{ github.repository }}/actions/artifacts?per_page=1" --jq '.total_count')"
 
       - name: Release signing key
         if: ${{ env.ATHKAR_KEYSTORE_B64 != '' }}
