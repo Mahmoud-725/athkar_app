@@ -6,8 +6,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
-  actions: write
+  contents: write
 
 jobs:
   build:
@@ -33,21 +32,6 @@ jobs:
           else
             echo "no archive, building the tree as committed"
           fi
-
-      # مساحة الـ artifacts في الحساب محدودة (500 ميجا) وبتتملي من التشغيلات القديمة،
-      # وGitHub بيرفض رفع أي ملف جديد لما تتملي. بنفضّي الـ artifacts القديمة قبل الرفع.
-      - name: Free artifact storage
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh api --paginate "/repos/${{ github.repository }}/actions/artifacts?per_page=100" \
-            --jq '.artifacts[] | select(.expired == false) | .id' \
-          | while read -r id; do
-              [ -n "$id" ] || continue
-              echo "deleting artifact $id"
-              gh api -X DELETE "/repos/${{ github.repository }}/actions/artifacts/$id" >/dev/null || true
-            done
-          echo "remaining artifacts: $(gh api "/repos/${{ github.repository }}/actions/artifacts?per_page=1" --jq '.total_count')"
 
       - name: Release signing key
         if: ${{ env.ATHKAR_KEYSTORE_B64 != '' }}
@@ -80,20 +64,38 @@ jobs:
         # شوية والتسليم بيبقى على أجزاء عادي.
         run: flutter build apk --release --target-platform android-arm64 --split-per-abi
 
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: athkar-symbols
-          path: build/symbols
-          if-no-files-found: warn
-          retention-days: 14
+      - name: APK size and sha256
+        run: |
+          ls -lh build/app/outputs/flutter-apk/
+          sha256sum build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
-      - name: APK size
-        run: ls -lh build/app/outputs/flutter-apk/
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: athkar-release-arm64
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          if-no-files-found: error
-          retention-days: 14
+      # مساحة الـ artifacts في الحساب محدودة (٥٠٠ ميجا) وامتلت، وGitHub بيرفض أي رفع جديد
+      # لحد ما يعيد حسابها (٦–١٢ ساعة). فالـ APK بيتحفظ كـ release asset على تاج 2.0.12:
+      # مساحة الـ releases مش بتتحسب على الـ artifacts، والملف الواحد لحد ٢ جيجا.
+      - name: Publish APK as release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          TAG=2.0.12
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "رفيق 2.0.12" \
+              --notes "بناء 2.0.12: صوت تذكير مسجّل قبل كل صلاة، ويوم الجمعة مقطع jumua بدل الظهر."
+          gh release upload "$TAG" "$APK" --clobber
+          ASSET_ID=$(gh api "/repos/${{ github.repository }}/releases/tags/$TAG" \
+            --jq '.assets[] | select(.name == "app-arm64-v8a-release.apk") | .id' | head -1)
+          SIGNED=$(curl -s -o /dev/null -w '%{redirect_url}' \
+            -H "Authorization: token $GH_TOKEN" \
+            -H "Accept: application/octet-stream" \
+            "https://api.github.com/repos/${{ github.repository }}/releases/assets/$ASSET_ID")
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$APK")
+          {
+            echo "### رفيق 2.0.12"
+            echo ""
+            echo "size=$SIZE"
+            echo "sha256=$SHA"
+            echo "signed_url=$SIGNED"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "sha256=$SHA size=$SIZE"
