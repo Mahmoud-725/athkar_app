@@ -73,7 +73,7 @@ jobs:
       # لحد ما يعيد حسابها (٦–١٢ ساعة). فالـ APK بيتحفظ كـ release asset على تاج 2.0.12.
       # ممنوع طباعة أي لينك تحميل أو توكن في اللوج أو الملخص: اللينك الموقّع بيدي
       # وصول مؤقت للملف لأي حد يشوف التشغيل، والريبو private.
-      - name: Publish APK as release asset
+      - name: Publish APK as release asset and verify it
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -88,4 +88,14 @@ jobs:
             exit 0
           fi
           gh release upload "$TAG" "$APK"
-          echo "published app-arm64-v8a-release.apk to release $TAG"
+          # نزّل الملف تاني جوّه التشغيل بالتوكن واتأكد إنه مطابق للمبني.
+          # ممنوع طباعة أي لينك تحميل أو توكن: اللينك الموقّع بيدي وصول مؤقت
+          # للملف لأي حد يشوف اللوج، والريبو private.
+          mkdir -p /tmp/asset-check
+          gh release download "$TAG" --pattern "app-arm64-v8a-release.apk" --dir /tmp/asset-check
+          built=$(sha256sum "$APK" | cut -d' ' -f1)
+          fetched=$(sha256sum /tmp/asset-check/app-arm64-v8a-release.apk | cut -d' ' -f1)
+          echo "built sha256:   $built"
+          echo "fetched sha256: $fetched"
+          [ "$built" = "$fetched" ]
+          echo "asset verified"
