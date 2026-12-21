@@ -6,11 +6,17 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      ATHKAR_KEYSTORE_B64: ${{ secrets.ATHKAR_KEYSTORE_B64 }}
+      ATHKAR_STORE_PASSWORD: ${{ secrets.ATHKAR_STORE_PASSWORD }}
+      ATHKAR_KEY_PASSWORD: ${{ secrets.ATHKAR_KEY_PASSWORD }}
+      ATHKAR_KEY_ALIAS: ${{ secrets.ATHKAR_KEY_ALIAS }}
+
     steps:
       - uses: actions/checkout@v4
 
@@ -23,6 +29,12 @@ jobs:
           else
             echo "no archive, building the tree as committed"
           fi
+
+      - name: Release signing key
+        if: ${{ env.ATHKAR_KEYSTORE_B64 != '' }}
+        run: |
+          printf '%s' "$ATHKAR_KEYSTORE_B64" | base64 -d > android/athkar-release.keystore
+          ls -l android/athkar-release.keystore
 
       - uses: actions/setup-java@v4
         with:
@@ -51,22 +63,22 @@ jobs:
         if: always()
         run: tail -n 200 /tmp/build.log || true
 
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: build-log
-          path: /tmp/build.log
-          if-no-files-found: warn
-          retention-days: 3
-
       - name: APK size
         if: success()
         run: ls -lh build/app/outputs/flutter-apk/
 
-      - uses: actions/upload-artifact@v4
+      # مساحة الـ artifacts في الحساب محدودة (٥٠٠ ميجا) وامتلت، فبنحفظ الـAPK
+      # كـ release asset على تاج dev-release. ممنوع طباعة أي لينك تحميل أو توكن.
+      - name: Publish APK as release asset
         if: success()
-        with:
-          name: athkar-release-arm64
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          if-no-files-found: error
-          retention-days: 14
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+          TAG=dev-release
+          gh release view "$TAG" >/dev/null 2>&1 || \
+            gh release create "$TAG" --title "بناء release تجريبي" \
+              --notes "آخر APK release موقّع مبني من main لأغراض الفحص."
+          gh release upload "$TAG" "$APK" --clobber
+          echo "published app-arm64-v8a-release.apk to release $TAG"
