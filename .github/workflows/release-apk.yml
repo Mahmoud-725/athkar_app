@@ -70,8 +70,9 @@ jobs:
           sha256sum build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
       # مساحة الـ artifacts في الحساب محدودة (٥٠٠ ميجا) وامتلت، وGitHub بيرفض أي رفع جديد
-      # لحد ما يعيد حسابها (٦–١٢ ساعة). فالـ APK بيتحفظ كـ release asset على تاج 2.0.12:
-      # مساحة الـ releases مش بتتحسب على الـ artifacts، والملف الواحد لحد ٢ جيجا.
+      # لحد ما يعيد حسابها (٦–١٢ ساعة). فالـ APK بيتحفظ كـ release asset على تاج 2.0.12.
+      # ممنوع طباعة أي لينك تحميل أو توكن في اللوج أو الملخص: اللينك الموقّع بيدي
+      # وصول مؤقت للملف لأي حد يشوف التشغيل، والريبو private.
       - name: Publish APK as release asset
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -82,22 +83,9 @@ jobs:
           gh release view "$TAG" >/dev/null 2>&1 || \
             gh release create "$TAG" --title "رفيق 2.0.12" \
               --notes "بناء 2.0.12: صوت تذكير مسجّل قبل كل صلاة، ويوم الجمعة مقطع jumua بدل الظهر."
-          gh release upload "$TAG" "$APK" --clobber
-          ASSET_ID=$(gh api "/repos/${{ github.repository }}/releases/tags/$TAG" \
-            --jq '.assets[] | select(.name == "app-arm64-v8a-release.apk") | .id' | head -1)
-          SIGNED=$(curl -s -o /dev/null -w '%{redirect_url}' \
-            -H "Authorization: token $GH_TOKEN" \
-            -H "Accept: application/octet-stream" \
-            "https://api.github.com/repos/${{ github.repository }}/releases/assets/$ASSET_ID")
-          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
-          SIZE=$(stat -c%s "$APK")
-          {
-            echo "### رفيق 2.0.12"
-            echo ""
-            echo "size=$SIZE"
-            echo "sha256=$SHA"
-            echo "signed_url=$SIGNED"
-            # GitHub بيخفي الـjwt في اللينك الموقّع لما يظهر في الملخص، فبنطلعه base64 كمان
-            echo "signed_url_b64=$(printf '%s' "$SIGNED" | base64 -w0)"
-          } >> "$GITHUB_STEP_SUMMARY"
-          echo "sha256=$SHA size=$SIZE"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "app-arm64-v8a-release.apk"; then
+            echo "asset already published on the release, keeping the delivered build"
+            exit 0
+          fi
+          gh release upload "$TAG" "$APK"
+          echo "published app-arm64-v8a-release.apk to release $TAG"
