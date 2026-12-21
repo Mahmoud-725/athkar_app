@@ -127,10 +127,10 @@ class AdhanScheduler {
   }
 
   /// قناة تذكير كل صوت. معرّف جديد لكل صوت لأن أندرويد مش بيسمح بتغيير
-  /// صوت قناة اتعملت خلاص (v2 لأن قنوات v1 اتعملت من غير صوت في مسار
-  /// إعادة الجدولة في الخلفية).
+  /// صوت قناة اتعملت خلاص. v3: الصوت بقى على مسار المنبه (USAGE_ALARM)
+  /// بأهمية قصوى، وده مش ممكن تغييره على قناة موجودة، فمحتاج قناة جديدة.
   static String preChannelIdFor(String rawName) =>
-      'adhan_pre_${rawName.replaceFirst('pre_', '')}_v2';
+      'adhan_pre_${rawName.replaceFirst('pre_', '')}_v3';
 
   FlutterLocalNotificationsPlugin? _plugin;
 
@@ -378,10 +378,14 @@ class AdhanScheduler {
             preChannelIdFor(name),
             'تذكير قبل الصلاة ($label)',
             description: 'تنبيه قبل وقت الصلاة بدقايق',
-            importance: Importance.high,
+            // أهمية قصوى + الصوت على مسار المنبه: بيفضل مسموع حتى لو
+            // الجهاز على صامت أو اهتزاز، وبيتظبط بفوليوم المنبه.
+            importance: Importance.max,
             playSound: true,
             sound: preSounds[name],
             enableVibration: true,
+            bypassDnd: true,
+            audioAttributesUsage: AudioAttributesUsage.alarm,
           ),
         );
       }
@@ -462,12 +466,14 @@ class AdhanScheduler {
       preChannelIdFor(rawName),
       'تذكير قبل الصلاة ($label)',
       channelDescription: 'تنبيه قبل وقت الصلاة بدقايق',
-      importance: Importance.high,
-      priority: Priority.high,
+      importance: Importance.max,
+      priority: Priority.max,
       playSound: true,
       sound: sound,
       enableVibration: alert.vibrate,
-      category: AndroidNotificationCategory.reminder,
+      // مسار المنبه (مش مسار الإشعارات): أعلى صوت، ومسموع في الصامت.
+      audioAttributesUsage: AudioAttributesUsage.alarm,
+      category: AndroidNotificationCategory.alarm,
     ),
   );
 }

@@ -60,4 +60,13 @@ void main() {
       'pre_dhuhr',
     );
   });
+
+  test('قنوات التذكير: معرّف v3 لكل صوت (صوت ومسار جديدين)', () {
+    for (final raw in AdhanScheduler.preRawNames) {
+      final id = AdhanScheduler.preChannelIdFor(raw);
+      expect(id.endsWith('_v3'), isTrue, reason: id);
+      expect(id.contains(raw.replaceFirst('pre_', '')), isTrue, reason: id);
+    }
+    expect(AdhanScheduler.preChannelIdFor('pre_jumua'), 'adhan_pre_jumua_v3');
+  });
 }
