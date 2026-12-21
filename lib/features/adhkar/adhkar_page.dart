@@ -267,7 +267,7 @@ class _DhikrCard extends ConsumerWidget {
                     count: count,
                     repeat: dhikr.repeat,
                     palette: palette,
-                    size: 38,
+                    size: 56,
                   ),
                   const Spacer(),
                   Opacity(
@@ -328,10 +328,23 @@ class DhikrCounterCircle extends StatelessWidget {
       ),
       child: finished
           ? Icon(Icons.check, size: size * 0.5, color: palette.gold)
-          : Text(
-              '${ArabicDigits.format('$count')}/'
-              '${ArabicDigits.format('$repeat')}',
-              style: text.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+          // الرقم ممكن يوصل ٣ خانات (37/100)، فالدايرة الصغيرة كانت بتكسّر
+          // السطر ويروح جزء من الرقم برّه الدايرة. FittedBox بيصغّر النص
+          // بدل ما يلتف، وسطر واحد مضمون.
+          : Padding(
+              padding: EdgeInsets.symmetric(horizontal: size * 0.14),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  '${ArabicDigits.format('$count')}/'
+                  '${ArabicDigits.format('$repeat')}',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: text.labelLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             ),
     );
   }
