@@ -1,33 +1,43 @@
 name: deliver-apk
 
-# خطوة نقل مؤقتة: بتنزّل الـAPK المنشور من الـrelease، وتقسّمه base64 على
-# فرع مؤقت، عشان الوكيل يقدر يقرأه من الريبو (الـartifacts مساحتها مقفولة).
-# الفرع بيتمسح بعد التسليم. مفيش أي لينك تحميل بيتطبع هنا.
+# خطوة نقل مؤقتة للوكيل: بتنزّل الـAPK المنشور من الـrelease، وتقسّمه base64
+# على فرع مؤقت اسمه tmp-apk-<tag>، عشان الوكيل يقرأه من الريبو بالأداة
+# المتوثقة (الـartifacts مساحتها مقفولة). مفيش أي لينك تحميل بيتطبع هنا.
+#
+# mode=stage   (الافتراضي) يجهّز الأجزاء على الفرع المؤقت.
+# mode=cleanup يمسح الفرع المؤقت — بيتشغّل بعد التسليم مباشرة.
+# وكمان كل تشغيل stage بيمسح أي فرع مؤقت قديم الأول، فمفيش أجزاء بتفضل مفتوحة.
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'release tag to stage'
+        description: 'release tag'
         required: true
         default: '2.0.13'
+      mode:
+        description: 'stage | cleanup'
+        required: true
+        default: 'stage'
 
 permissions:
   contents: write
 
 jobs:
   stage:
+    if: ${{ inputs.mode == 'stage' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Stage release asset as base64 chunks on a temp branch
+      - name: Drop any stale staging branch, then stage the APK in base64 chunks
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           BRANCH="tmp-apk-$TAG"
+          gh api -X DELETE "/repos/${{ github.repository }}/git/refs/heads/$BRANCH" >/dev/null 2>&1 || true
           mkdir -p /tmp/stage
           gh release download "$TAG" --pattern 'app-arm64-v8a-release.apk' --dir /tmp/stage
           APK=/tmp/stage/app-arm64-v8a-release.apk
@@ -44,3 +54,20 @@ jobs:
           git commit -m "tmp: apk chunks for $TAG"
           git push -f origin "$BRANCH"
           echo "staged $(ls chunks | wc -l) files on $BRANCH"
+
+  cleanup:
+    if: ${{ inputs.mode == 'cleanup' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Delete the staging branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          BRANCH="tmp-apk-$TAG"
+          if gh api -X DELETE "/repos/${{ github.repository }}/git/refs/heads/$BRANCH"; then
+            echo "deleted $BRANCH"
+          else
+            echo "$BRANCH was already gone"
+          fi
