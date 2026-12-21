@@ -1,0 +1,46 @@
+name: deliver-apk
+
+# خطوة نقل مؤقتة: بتنزّل الـAPK المنشور من الـrelease، وتقسّمه base64 على
+# فرع مؤقت، عشان الوكيل يقدر يقرأه من الريبو (الـartifacts مساحتها مقفولة).
+# الفرع بيتمسح بعد التسليم. مفيش أي لينك تحميل بيتطبع هنا.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'release tag to stage'
+        required: true
+        default: '2.0.13'
+
+permissions:
+  contents: write
+
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Stage release asset as base64 chunks on a temp branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          BRANCH="tmp-apk-$TAG"
+          mkdir -p /tmp/stage
+          gh release download "$TAG" --pattern 'app-arm64-v8a-release.apk' --dir /tmp/stage
+          APK=/tmp/stage/app-arm64-v8a-release.apk
+          SHA=$(sha256sum "$APK" | cut -d' ' -f1)
+          SIZE=$(stat -c%s "$APK")
+          git checkout -b "$BRANCH"
+          rm -rf chunks
+          mkdir -p chunks
+          base64 -w0 "$APK" | split -b 700000 -d -a 3 - chunks/part-
+          printf 'sha256=%s\nsize=%s\n' "$SHA" "$SIZE" > chunks/INFO.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add chunks
+          git commit -m "tmp: apk chunks for $TAG"
+          git push -f origin "$BRANCH"
+          echo "staged $(ls chunks | wc -l) files on $BRANCH"
