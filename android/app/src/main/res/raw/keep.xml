@@ -5,4 +5,4 @@
   السطر ده بيمنع شيلها.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools"
-    tools:keep="@raw/adhan_misr,@raw/adhan_quds,@raw/adhan_makki,@raw/pre_fajr,@raw/pre_dhuhr,@raw/pre_asr,@raw/pre_maghrib,@raw/pre_isha" />
+    tools:keep="@raw/adhan_misr,@raw/adhan_quds,@raw/adhan_makki,@raw/pre_fajr,@raw/pre_dhuhr,@raw/pre_asr,@raw/pre_maghrib,@raw/pre_isha,@raw/pre_jumua" />

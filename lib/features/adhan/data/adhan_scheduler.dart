@@ -110,15 +110,27 @@ class AdhanScheduler {
   /// مفتاح آخر نتيجة جدولة.
   static const String statusKey = 'adhan.scheduleStatus';
 
-  /// قناة تذكير كل صلاة. معرّف جديد لكل صلاة لأن أندرويد مش بيسمح بتغيير
-  /// صوت قناة اتعملت خلاص، وكل صلاة ليها صوتها.
-  /// اتغيّر لـ v2 لأن القنوات القديمة اتعملت من غير صوت في مسار إعادة
-  /// الجدولة في الخلفية (مكان ما القناة الأصلية مش متاحة)، وأندرويد مش
-  /// بيسمح بتغيير صوت قناة اتعملت.
-  static String preChannelIdFor(PrayerSlot slot) => 'adhan_pre_${slot.name}_v2';
+  /// أسماء ملفات التذكير المدمجة: صلاة لكل ملف، وملف خاص بالجمعة بدل الظهر.
+  static const List<String> preRawNames = <String>[
+    'pre_fajr',
+    'pre_dhuhr',
+    'pre_asr',
+    'pre_maghrib',
+    'pre_isha',
+    'pre_jumua',
+  ];
 
-  /// اسم الملف المدمج لصوت تذكير الصلاة (res/raw/pre_fajr …).
-  static String preRawNameFor(PrayerSlot slot) => 'pre_${slot.name}';
+  /// ملف التذكير المناسب للصلاة. يوم الجمعة الظهر بياخد ملف الجمعة.
+  static String preRawNameFor(PrayerSlot slot, {bool isFriday = false}) {
+    if (isFriday && slot == PrayerSlot.dhuhr) return 'pre_jumua';
+    return 'pre_${slot.name}';
+  }
+
+  /// قناة تذكير كل صوت. معرّف جديد لكل صوت لأن أندرويد مش بيسمح بتغيير
+  /// صوت قناة اتعملت خلاص (v2 لأن قنوات v1 اتعملت من غير صوت في مسار
+  /// إعادة الجدولة في الخلفية).
+  static String preChannelIdFor(String rawName) =>
+      'adhan_pre_${rawName.replaceFirst('pre_', '')}_v2';
 
   FlutterLocalNotificationsPlugin? _plugin;
 
@@ -187,10 +199,10 @@ class AdhanScheduler {
 
     final sound = await _notificationSound(settings);
     final channelId = _channelIdFor(settings);
-    // صوت تذكير كل صلاة: ملفها المدمج، وإلا الصوت الافتراضي للنظام.
-    final preSounds = <PrayerSlot, AndroidNotificationSound?>{
-      for (final slot in AdhanSettings.prayers)
-        slot: await _preSound(slot),
+    // صوت تذكير كل صلاة: ملفها المدمج (والجمعة ملفها).
+    final preSounds = <String, AndroidNotificationSound?>{
+      for (final name in preRawNames)
+        name: RawResourceAndroidNotificationSound(name),
     };
     // القنوات بتتعمل قبل أي جدولة: لو مش موجودة الإشعار مش هيظهر.
     await _ensureChannels(plugin, channelId, sound, preSounds);
@@ -210,16 +222,21 @@ class AdhanScheduler {
       // حماية تانية قبل التسجيل: لو الوقت عدّى في نفس اللحظة، منسجلهوش.
       if (!when.isAfter(tz.TZDateTime.now(tz.local))) continue;
 
+      final preRawName = preRawNameFor(
+        alarm.slot,
+        isFriday: alarm.isFriday,
+      );
       final details = alarm.isPre
           ? _preDetails(
               settings.alertFor(alarm.slot),
-              alarm.slot,
-              preSounds[alarm.slot],
+              preRawName,
+              alarm.displayName,
+              preSounds[preRawName],
             )
           : _detailsFor(settings.alertFor(alarm.slot), sound, channelId);
       final title = alarm.isPre
-          ? 'باقي ${alarm.preMinutes} دقيقة على ${alarm.slot.arabicName}'
-          : 'حان الآن وقت صلاة ${alarm.slot.arabicName}';
+          ? 'باقي ${alarm.preMinutes} دقيقة على ${alarm.displayName}'
+          : 'حان الآن وقت صلاة ${alarm.displayName}';
       final body = alarm.isPre ? 'استعد للصلاة' : 'الله أكبر';
       final payload = alarm.isPre
           ? 'adhan-pre:${alarm.slot.name}'
@@ -327,7 +344,7 @@ class AdhanScheduler {
     FlutterLocalNotificationsPlugin plugin,
     String channelId,
     AndroidNotificationSound? sound,
-    Map<PrayerSlot, AndroidNotificationSound?> preSounds,
+    Map<String, AndroidNotificationSound?> preSounds,
   ) async {
     final android = plugin
         .resolvePlatformSpecificImplementation<
@@ -354,15 +371,16 @@ class AdhanScheduler {
           playSound: false,
         ),
       );
-      for (final slot in AdhanSettings.prayers) {
+      for (final name in preRawNames) {
+        final label = name.replaceFirst('pre_', '');
         await android.createNotificationChannel(
           AndroidNotificationChannel(
-            preChannelIdFor(slot),
-            'تذكير قبل ${slot.arabicName}',
+            preChannelIdFor(name),
+            'تذكير قبل الصلاة ($label)',
             description: 'تنبيه قبل وقت الصلاة بدقايق',
             importance: Importance.high,
             playSound: true,
-            sound: preSounds[slot],
+            sound: preSounds[name],
             enableVibration: true,
           ),
         );
@@ -432,24 +450,17 @@ class AdhanScheduler {
 
   /// صوت تذكير الصلاة: الملف المدمج بتاعها لو موجود، وإلا null (يعني
   /// الصوت الافتراضي للنظام) — عمره ما يبقى صامت من غير ما المستخدم يطلب.
-  Future<AndroidNotificationSound?> _preSound(PrayerSlot slot) async {
-    // بنستخدم الملف المدمج على طول من غير أي فحص وقت التشغيل: الفحص كان
-    // بيرجع «مش موجود» في مسار إعادة الجدولة في الخلفية (مفيش MethodChannel
-    // هناك)، فالقناة كانت بتتعمل صامتة للأبد. الملفات مضمونة في الـ APK
-    // بملف keep.xml.
-    return RawResourceAndroidNotificationSound(preRawNameFor(slot));
-  }
-
   /// تذكير ما قبل الأذان: صوت قصير «اقتربت صلاة …» بتاع الصلاة نفسها،
   /// بأهمية عالية وباهتزاز لو المستخدم مفعّله.
   NotificationDetails _preDetails(
     PrayerAlert alert,
-    PrayerSlot slot,
+    String rawName,
+    String label,
     AndroidNotificationSound? sound,
   ) => NotificationDetails(
     android: AndroidNotificationDetails(
-      preChannelIdFor(slot),
-      'تذكير قبل ${slot.arabicName}',
+      preChannelIdFor(rawName),
+      'تذكير قبل الصلاة ($label)',
       channelDescription: 'تنبيه قبل وقت الصلاة بدقايق',
       importance: Importance.high,
       priority: Priority.high,

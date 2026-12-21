@@ -11,6 +11,7 @@ class AdhanAlarm {
     required this.vibrate,
     required this.preMinutes,
     this.isPre = false,
+    this.isFriday = false,
   });
 
   /// معرّف الإشعار عند أندرويد.
@@ -27,6 +28,13 @@ class AdhanAlarm {
 
   /// تذكير «قبل الأذان» مش الأذان نفسه.
   final bool isPre;
+
+  /// الصلاة دي يوم جمعة (الظهر بيبقى جمعة).
+  final bool isFriday;
+
+  /// اسم الصلاة للعرض: يوم الجمعة الظهر اسمه «الجمعة».
+  String get displayName =>
+      isFriday && slot == PrayerSlot.dhuhr ? 'الجمعة' : slot.arabicName;
 }
 
 /// معرّف إشعار الأذان: لكل يوم معرّفه عشان كل صلاة تبقى منبه لوحده.
@@ -54,6 +62,7 @@ List<AdhanAlarm> planAdhanAlarms({
       if (alert.mode == AdhanMode.off) continue;
       final time = day.timeOf(slot);
       if (time == null) continue;
+      final isFriday = day.date.weekday == DateTime.friday;
       // وقت عدّى؟ يتخطى بالكامل — لا أذان ولا تذكير قبله.
       if (!time.isAfter(now)) continue;
 
@@ -65,6 +74,7 @@ List<AdhanAlarm> planAdhanAlarms({
           mode: alert.mode,
           vibrate: alert.vibrate,
           preMinutes: alert.preMinutes,
+          isFriday: isFriday,
         ),
       );
 
@@ -80,6 +90,7 @@ List<AdhanAlarm> planAdhanAlarms({
               vibrate: alert.vibrate,
               preMinutes: alert.preMinutes,
               isPre: true,
+              isFriday: isFriday,
             ),
           );
         }
