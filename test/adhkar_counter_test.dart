@@ -12,7 +12,7 @@ void main() {
     WidgetTester tester, {
     required int count,
     required int repeat,
-    double size = 56,
+    double size = 44,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -43,9 +43,7 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('العدّاد 37/100 بيتعرض في سطر واحد من غير أي overflow', (
-    tester,
-  ) async {
+  testWidgets('العدّاد 37/100 بيتعرض في سطر واحد جوه دايرة 44', (tester) async {
     await pumpCircle(tester, count: 37, repeat: 100);
     expect(tester.takeException(), isNull);
 

@@ -267,7 +267,7 @@ class _DhikrCard extends ConsumerWidget {
                     count: count,
                     repeat: dhikr.repeat,
                     palette: palette,
-                    size: 56,
+                    size: 44,
                   ),
                   const Spacer(),
                   Opacity(
