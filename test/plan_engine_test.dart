@@ -42,6 +42,10 @@ void main() {
     text = PlanText(index);
   });
 
+  // ملاحظة مقصودة (2.0.16): الأرقام كلها (عدد الأيام، حدود الآيات، الصفحات،
+  // النطاق، بداية/نهاية الخطة، حدود المراجعة) زي ما هي من رفيق 7.8 بالحرف.
+  // اللي اتغير بالقصد هو الصياغة بس: كلمة «آية» بقت في كل النصوص، واليوم اللي
+  // بيعدي حدود سورة بيتكتب من أول آية في أول مقطع لآخر آية في آخر مقطع.
   test('تطابق كامل مع رفيق 7.8 على 15 حالة + المراجعة', () {
     final doc =
         jsonDecode(
@@ -176,8 +180,8 @@ void main() {
       text.pages(plan.edition, pieces.first),
       'صفحة\u00A01\u00A0–\u00A05',
     );
-    expect(text.segments(pieces.last), 'آل عمران 186 – 200');
-    expect(text.suraAyah(engine.readEnd(plan)), 'آل عمران 200');
+    expect(text.segments(pieces.last), 'آل عمران آية 186 – 200');
+    expect(text.suraAyah(engine.readEnd(plan)), 'آل عمران آية 200');
     expect(engine.index.pageOf(plan.edition, engine.readEnd(plan)), 76);
     expect(engine.isoForJ(plan, const <String, DayLog>{}, 0, today), '2026-12-18');
     expect(engine.isoForJ(plan, const <String, DayLog>{}, 29, today), '2027-01-16');
@@ -247,7 +251,7 @@ void main() {
       text.segments(review.first),
       'من سورة الفاتحة آية 1 إلى سورة البقرة آية 25',
     );
-    expect(text.segments(review.last), 'البقرة 124 – 141');
+    expect(text.segments(review.last), 'البقرة آية 124 – 141');
     expect(engine.reviewFor(plan, 8), isNull);
   });
 
@@ -288,4 +292,37 @@ void main() {
     expect(log[today]!.bits, 3);
     expect(log[today]!.reviewRequired, isTrue);
   });
+  test('2.0.16: حدود الأيام متصلة والنص بيبدأ من أول مقطع وينتهي بآخر مقطع', () {
+    final start = index.verseIndexOf(38, 1);
+    final plan = derive(
+      engine,
+      MemorizationPlan(
+        active: true,
+        edition: MushafEdition.shamerli,
+        unit: PlanUnit.q1,
+        direction: PlanDirection.desc,
+        startVerse: start,
+        endVerse: start,
+        days: 7,
+        startDate: today,
+      ),
+    );
+    final pieces = engine.pieces(plan);
+    expect(pieces.length, 7);
+    for (var i = 0; i < pieces.length - 1; i++) {
+      expect(
+        pieces[i + 1].first.start,
+        pieces[i].last.end + 1,
+        reason: 'يوم ${i + 1} لازم يبدأ من حيث انتهى اللي قبله',
+      );
+    }
+    // يوم ٣ بيعدي حدود ص → الصافات: النص لازم يبدأ من ص ٥٢ مش من ٨٨.
+    expect(text.segments(pieces[2]), 'من سورة ص آية 52 إلى سورة الصافات آية 82');
+    // آخر يوم بينتهي بفاطر ١٤، مش بفاطر ١.
+    expect(text.segments(pieces[6]), 'من سورة يس آية 60 إلى سورة فاطر آية 14');
+    // سورة واحدة: كلمة «آية» موجودة.
+    expect(text.segments(pieces[0]), 'ص آية 1 – 20');
+    expect(text.suraAyah(engine.readEnd(plan)), 'فاطر آية 14');
+  });
+
 }

@@ -38,7 +38,7 @@ class PlanText {
 
   static String ad(String text) => ArabicDigits.format(text);
 
-  /// نطاق آيات: «البقرة ١ – ٢٥» أو «الفاتحة ١ – البقرة ٢٥».
+  /// نطاق آيات: «البقرة آية ١ – ٢٥» أو «الفاتحة آية ١ – البقرة آية ٢٥».
   String range(int vs, int ve) {
     final suraA = index.suraOf(vs);
     final suraB = index.suraOf(ve);
@@ -46,10 +46,12 @@ class PlanText {
     final ayahB = ad('${index.ayahOf(ve)}');
     final nameA = index.suraName(suraA);
     if (suraA == suraB) {
-      return '$nameA $ayahA${vs == ve ? '' : ' – $ayahB'}';
+      return '$nameA آية $ayahA${vs == ve ? '' : ' – $ayahB'}';
     }
-    final sep = vs < ve ? ' – ' : ' ← ';
-    return '$nameA $ayahA$sep${index.suraName(suraB)} $ayahB';
+    // الاتجاه بيتقال في شيبة «الاتجاه»؛ الفاصل هنا مدى عادي لأن سهم «←»
+    // مش موجود في خط القاهرة وبيطلع مربع فاضي.
+    const sep = ' – ';
+    return '$nameA آية $ayahA$sep${index.suraName(suraB)} آية $ayahB';
   }
 
   /// نطاق اليوم: أقل آية لأكتر آية، والاتجاه بيتحدد من ترتيب المقاطع (spanOf).
@@ -64,36 +66,35 @@ class PlanText {
     return (lo: lo, hi: hi, desc: desc);
   }
 
-  /// نطاق مقاطع اليوم (rngS في ٧.٨): سورة واحدة «البقرة ٨٨ – ١٤٤»،
+  /// نطاق مقاطع اليوم (rngS في ٧.٨): سورة واحدة «البقرة آية ٨٨ – ١٤٤»،
   /// وأكتر من سورة «من سورة X آية N إلى سورة Y آية M».
+  ///
+  /// البداية من أول آية في أول مقطع والنهاية بآخر آية في آخر مقطع — مش أقل
+  /// وأكبر آية في اليوم. اليوم اللي بيعدّي حدود سورة (ص ٥٢–٨٨ ثم الصافات
+  /// ١–٨٢) كان بيتعرض «من سورة ص آية ٨٨ إلى سورة الصافات آية ١»، فتختفي
+  /// بدايته الحقيقية ويبان كأن بينه وبين اليوم اللي قبله فجوة.
   String segments(List<VerseRange> segs) {
     if (segs.isEmpty) return '';
-    final span = spanOf(segs);
-    final loSura = index.suraOf(span.lo);
-    final hiSura = index.suraOf(span.hi);
-    if (loSura == hiSura) return range(span.lo, span.hi);
-    final fromSura = span.desc ? hiSura : loSura;
-    final toSura = span.desc ? loSura : hiSura;
-    final fromAyah = span.desc ? index.ayahOf(span.hi) : index.ayahOf(span.lo);
-    final toAyah = span.desc ? index.ayahOf(span.lo) : index.ayahOf(span.hi);
-    return 'من سورة ${index.suraName(fromSura)} آية ${ad('$fromAyah')} '
-        'إلى سورة ${index.suraName(toSura)} آية ${ad('$toAyah')}';
+    final from = segs.first.start;
+    final to = segs.last.end;
+    final fromSura = index.suraOf(from);
+    final toSura = index.suraOf(to);
+    if (fromSura == toSura) return range(from, to);
+    return 'من سورة ${index.suraName(fromSura)} آية ${ad('${index.ayahOf(from)}')} '
+        'إلى سورة ${index.suraName(toSura)} آية ${ad('${index.ayahOf(to)}')}';
   }
 
-  /// الشكل المختصر لكارت الرئيسية (rngH): «الناس ٦ ← الشرح ١».
+  /// الشكل المختصر لكارت الرئيسية (rngH): «الناس آية ٦ – الشرح آية ١».
   String homeSegments(List<VerseRange> segs) {
     if (segs.isEmpty) return '';
-    final span = spanOf(segs);
-    final loSura = index.suraOf(span.lo);
-    final hiSura = index.suraOf(span.hi);
-    if (loSura == hiSura) return range(span.lo, span.hi);
-    final fromSura = span.desc ? hiSura : loSura;
-    final toSura = span.desc ? loSura : hiSura;
-    final fromAyah = span.desc ? index.ayahOf(span.hi) : index.ayahOf(span.lo);
-    final toAyah = span.desc ? index.ayahOf(span.lo) : index.ayahOf(span.hi);
-    return '${index.suraName(fromSura)}\u00A0${ad('$fromAyah')}'
-        '\u00A0←\u00A0'
-        '${index.suraName(toSura)}\u00A0${ad('$toAyah')}';
+    final from = segs.first.start;
+    final to = segs.last.end;
+    final fromSura = index.suraOf(from);
+    final toSura = index.suraOf(to);
+    if (fromSura == toSura) return range(from, to);
+    return '${index.suraName(fromSura)}\u00A0آية ${ad('${index.ayahOf(from)}')}'
+        '\u00A0–\u00A0'
+        '${index.suraName(toSura)}\u00A0آية ${ad('${index.ayahOf(to)}')}';
   }
 
   /// نطاق بترتيب معيّن (rngD).
@@ -106,7 +107,7 @@ class PlanText {
       final name = index.suraName(suraA);
       final from = ad('${index.ayahOf(low)}');
       final to = ad('${index.ayahOf(high)}');
-      return '$name $from${low == high ? '' : ' – $to'}';
+      return '$name آية $from${low == high ? '' : ' – $to'}';
     }
     return dir == PlanDirection.desc ? range(high, low) : range(low, high);
   }
@@ -160,9 +161,9 @@ class PlanText {
     return ad('$n') + (n <= 10 ? ' آيات' : ' آية');
   }
 
-  /// آية واحدة بالسورة: «البقرة ٢٥٥».
+  /// آية واحدة بالسورة: «البقرة آية ٢٥٥».
   String suraAyah(int verse) =>
-      '${index.suraName(index.suraOf(verse))} ${ad('${index.ayahOf(verse)}')}';
+      '${index.suraName(index.suraOf(verse))} آية ${ad('${index.ayahOf(verse)}')}';
 
   /// تاريخ: «١٨ ديسمبر ٢٠٢٦».
   String date(String iso) {
