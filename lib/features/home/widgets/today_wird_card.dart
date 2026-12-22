@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_palette.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/theme/app_tokens.dart';
+import '../../memorization/domain/plan_models.dart';
 import '../../memorization/domain/plan_text.dart';
 import '../../memorization/providers/plan_providers.dart';
 
@@ -123,7 +124,12 @@ class TodayWirdCard extends ConsumerWidget {
                                       : _WirdCell(
                                           label: 'المراجعة',
                                           tick: now.reviewDone,
-                                          main: text.homeSegments(now.review!),
+                                          main: text.homeSegments(
+                                            now.review!,
+                                            descending:
+                                                plan.reviewDirection ==
+                                                PlanDirection.desc,
+                                          ),
                                           sub: text.pages(
                                             plan.edition,
                                             now.review!,

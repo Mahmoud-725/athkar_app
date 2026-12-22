@@ -73,10 +73,12 @@ class PlanText {
   /// وأكبر آية في اليوم. اليوم اللي بيعدّي حدود سورة (ص ٥٢–٨٨ ثم الصافات
   /// ١–٨٢) كان بيتعرض «من سورة ص آية ٨٨ إلى سورة الصافات آية ١»، فتختفي
   /// بدايته الحقيقية ويبان كأن بينه وبين اليوم اللي قبله فجوة.
-  String segments(List<VerseRange> segs) {
+  String segments(List<VerseRange> segs, {bool descending = false}) {
     if (segs.isEmpty) return '';
-    final from = segs.first.start;
-    final to = segs.last.end;
+    // المقاطع اللي بتتقرأ تنازلي (مراجعة باتجاه تنازلي) بتتقرأ من آخر المقطع
+    // لبدايته، فأول آية في اليوم هي آخر أول مقطع وآخر آية هي أول آخر مقطع.
+    final from = descending ? segs.first.end : segs.first.start;
+    final to = descending ? segs.last.start : segs.last.end;
     final fromSura = index.suraOf(from);
     final toSura = index.suraOf(to);
     if (fromSura == toSura) return range(from, to);
@@ -85,10 +87,10 @@ class PlanText {
   }
 
   /// الشكل المختصر لكارت الرئيسية (rngH): «الناس آية ٦ – الشرح آية ١».
-  String homeSegments(List<VerseRange> segs) {
+  String homeSegments(List<VerseRange> segs, {bool descending = false}) {
     if (segs.isEmpty) return '';
-    final from = segs.first.start;
-    final to = segs.last.end;
+    final from = descending ? segs.first.end : segs.first.start;
+    final to = descending ? segs.last.start : segs.last.end;
     final fromSura = index.suraOf(from);
     final toSura = index.suraOf(to);
     if (fromSura == toSura) return range(from, to);

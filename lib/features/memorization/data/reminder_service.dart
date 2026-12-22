@@ -74,7 +74,12 @@ class ReminderService {
       final newText =
           '${text.segments(segs)}، ${text.pages(plan.edition, segs)}'
           '${_note(text, plan, segs)}';
-      final reviewText = review == null ? '' : text.segments(review);
+      final reviewText = review == null
+          ? ''
+          : text.segments(
+              review,
+              descending: plan.reviewDirection == PlanDirection.desc,
+            );
 
       for (var s = 0; s < slots; s++) {
         final reminder = plan.reminders[s];

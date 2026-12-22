@@ -117,7 +117,10 @@ void main() {
         final all = (review['all'] as List<dynamic>).cast<String>();
         for (var i = 0; i < all.length; i++) {
           expect(
-            text.segments(piecesReview[i]),
+            text.segments(
+              piecesReview[i],
+              descending: plan.reviewDirection == PlanDirection.desc,
+            ),
             all[i],
             reason: '$name: مراجعة يوم ${i + 1}',
           );
@@ -323,6 +326,55 @@ void main() {
     // سورة واحدة: كلمة «آية» موجودة.
     expect(text.segments(pieces[0]), 'ص آية 1 – 20');
     expect(text.suraAyah(engine.readEnd(plan)), 'فاطر آية 14');
+  });
+
+  test('2.0.17: نصوص أيام المراجعة التنازلية تبدأ من أول آية مقروءة', () {
+    final start = index.verseIndexOf(38, 1);
+    final plan = derive(
+      engine,
+      MemorizationPlan(
+        active: true,
+        edition: MushafEdition.shamerli,
+        unit: PlanUnit.q1,
+        direction: PlanDirection.desc,
+        startVerse: start,
+        endVerse: start,
+        days: 7,
+        startDate: today,
+        reviewEnabled: true,
+        reviewDirection: PlanDirection.desc,
+        reviewStartVerse: index.verseIndexOf(114, 6),
+        reviewEndVerse: index.verseIndexOf(39, 75),
+      ),
+    );
+    final reviews = engine.reviewPieces(plan);
+    expect(reviews.length, 7);
+    for (var j = 1; j < reviews.length; j++) {
+      expect(
+        reviews[j].first.end,
+        reviews[j - 1].last.start - 1,
+        reason: 'مراجعة يوم ${j + 1} لازم تبدأ من حيث انتهى اللي قبله',
+      );
+    }
+    expect(
+      text.segments(reviews[0], descending: true),
+      'من سورة الناس آية 6 إلى سورة عبس آية 1',
+    );
+    expect(
+      text.segments(reviews[2], descending: true),
+      'من سورة القلم آية 52 إلى سورة الممتحنة آية 7',
+    );
+    expect(
+      text.segments(reviews[3], descending: true),
+      'من سورة الممتحنة آية 6 إلى سورة الرحمن آية 1',
+    );
+    expect(
+      text.segments(reviews[6], descending: true),
+      'من سورة الدخان آية 16 إلى سورة الزمر آية 75',
+    );
+    final pieces = engine.pieces(plan);
+    expect(text.segments(pieces[2]), 'من سورة ص آية 52 إلى سورة الصافات آية 82');
+    expect(text.segments(pieces[6]), 'من سورة يس آية 60 إلى سورة فاطر آية 14');
   });
 
 }

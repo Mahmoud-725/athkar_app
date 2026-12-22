@@ -551,7 +551,13 @@ class _TodayCards extends ConsumerWidget {
                   ),
                 )
               else ...<Widget>[
-                PlanRangeText(text.segments(review), compact: true),
+                PlanRangeText(
+                  text.segments(
+                    review,
+                    descending: plan.reviewDirection == PlanDirection.desc,
+                  ),
+                  compact: true,
+                ),
                 const SizedBox(height: 6),
                 Text(
                   text.pages(plan.edition, review),
@@ -623,8 +629,10 @@ class _DaysList extends ConsumerWidget {
       final review = engine.reviewFor(plan, plan.dayOff + j);
 
       // كل يوم بقى كارت لوحده، وجواه خط فاصل رفيع بين ورد الحفظ وورد المراجعة.
+      // المفتاح ثابت لكل يوم عشان الاختبارات تقدر تعدّ الكروت وتتأكد إنها فريدة.
       rows.add(
         Padding(
+          key: ValueKey<String>('plan-day-${j + 1}'),
           padding: const EdgeInsets.only(bottom: 10),
           child: PlanCard(
             padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
@@ -655,6 +663,7 @@ class _DaysList extends ConsumerWidget {
                       ),
                       child: Text(
                         PlanText.ad('${j + 1}'),
+                        key: ValueKey<String>('plan-day-num-${j + 1}'),
                         style: themeText.bodySmall?.copyWith(
                           fontSize: 12.5,
                           fontWeight: FontWeight.w700,
@@ -754,7 +763,7 @@ class _DaysList extends ConsumerWidget {
                       TextSpan(
                         text: review == null
                             ? 'بدون'
-                            : '${text.segments(review)}، '
+                            : '${text.segments(review, descending: plan.reviewDirection == PlanDirection.desc)}، '
                                   '${text.pages(plan.edition, review)}',
                       ),
                     ],
