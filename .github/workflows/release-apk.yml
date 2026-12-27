@@ -114,10 +114,10 @@ jobs:
         run: |
           set -euo pipefail
           APK=build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          TAG=2.0.17
+          TAG=2.0.18
           gh release view "$TAG" >/dev/null 2>&1 || \
-            gh release create "$TAG" --title "رفيق 2.0.17" \
-              --notes "بناء 2.0.17: نصوص أيام المراجعة التنازلية بقت تبدأ من أول آية مقروءة فعلاً (الناس ٦ في أول يوم)، فكل يوم يبدأ من حيث انتهى اللي قبله."
+            gh release create "$TAG" --title "رفيق 2.0.18" \
+              --notes "بناء 2.0.18: الإشعارات بقت تعيش بعد ريستارت الموبايل (خدمة قصيرة في المقدمة + وظيفة محفوظة بتعيد المحاولة)، والجدولة بتتجدد كل ما التطبيق يتفتح مش من شاشة الأذان بس، ومفيش مسح للمنبهات القديمة قبل تسجيل الجديدة، وحالة الجدولة بقت تقول صريح لو مفيش أي تنبيه متسجل." \
           if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "app-arm64-v8a-release.apk"; then
             echo "asset already published on the release, keeping the delivered build"
             exit 0
